@@ -17,7 +17,7 @@ from network_incident_mcp.server import mcp
 
 pytestmark = pytest.mark.anyio
 
-EXPECTED_TOOLS = {"list_alarms", "get_device_status", "search_logs"}
+EXPECTED_TOOLS = {"list_alarms", "get_device_status", "search_logs", "find_similar_incidents"}
 
 
 def text_of(result: CallToolResult) -> str:
@@ -27,7 +27,7 @@ def text_of(result: CallToolResult) -> str:
     return first.text
 
 
-async def test_server_lists_three_read_only_tools_with_schemas(server_db):
+async def test_server_lists_four_read_only_tools_with_schemas(server_db):
     async with Client(mcp) as client:
         tools = (await client.list_tools()).tools
 

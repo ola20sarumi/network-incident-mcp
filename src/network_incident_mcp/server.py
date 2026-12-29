@@ -10,6 +10,7 @@ Run it over stdio (the default MCP transport for local servers):
     uv run network-incident-mcp
 """
 
+import sqlite3
 import sys
 from collections.abc import Callable
 from contextlib import closing
@@ -20,7 +21,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from network_incident_mcp import queries
+from network_incident_mcp import queries, similar
 from network_incident_mcp.config import get_db_path
 from network_incident_mcp.validation import (
     ALARMS_DEFAULT_LIMIT,
@@ -35,7 +36,8 @@ mcp = MCPServer(
     instructions=(
         "Read-only tools for investigating faults in a SIMULATED network (all data is "
         "invented). Start with list_alarms, follow links upstream with get_device_status, "
-        "and confirm causes with search_logs. Times are ISO 8601 UTC; the simulated "
+        "and confirm causes with search_logs. find_similar_incidents shows how similar "
+        "past incidents were caused and fixed. Times are ISO 8601 UTC; the simulated "
         "current time is 2026-03-10T12:00:00Z."
     ),
 )
@@ -56,7 +58,11 @@ def _run_query(func: Callable[..., T], /, **kwargs: object) -> T:
     try:
         with closing(queries.connect_read_only(get_db_path())) as conn:
             return func(conn, **kwargs)
-    except (ValidationError, queries.DatabaseMissingError) as exc:
+    except (
+        ValidationError,
+        queries.DatabaseMissingError,
+        similar.RagUnavailableError,
+    ) as exc:
         raise ToolError(str(exc)) from exc
 
 
@@ -148,6 +154,40 @@ def search_logs(
         end=end,
         limit=limit,
     )
+
+
+def _search_similar(
+    conn: sqlite3.Connection, description: str, top_k: int
+) -> similar.SimilarIncidents:
+    return similar.get_index(conn).search(description, top_k)
+
+
+@mcp.tool(title="Find similar past incidents", annotations=READ_ONLY)
+def find_similar_incidents(
+    description: Annotated[
+        str,
+        Field(
+            description="The symptoms in plain words, e.g. 'five access switches at HQ "
+            "became unreachable at the same time'."
+        ),
+    ],
+    top_k: Annotated[
+        int,
+        Field(
+            description=f"How many similar incidents to return (1-{similar.MAX_TOP_K}).",
+            ge=1,
+            le=similar.MAX_TOP_K,
+        ),
+    ] = similar.DEFAULT_TOP_K,
+) -> similar.SimilarIncidents:
+    """Find resolved past incidents whose symptoms are similar to a description.
+
+    Returns each incident's similarity (0-1, higher is closer), root cause and fix,
+    and 'sources' (the incident IDs). Use the results as hints and confirm the
+    cause with list_alarms, get_device_status and search_logs. The first call
+    loads a local embedding model and can take a few seconds.
+    """
+    return _run_query(_search_similar, description=description, top_k=top_k)
 
 
 def main() -> None:

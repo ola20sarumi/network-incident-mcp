@@ -12,7 +12,7 @@ import sys
 import anyio
 from mcp import Client, StdioServerParameters
 
-EXPECTED_TOOLS = {"list_alarms", "get_device_status", "search_logs"}
+EXPECTED_TOOLS = {"list_alarms", "get_device_status", "search_logs", "find_similar_incidents"}
 
 
 async def main(image: str) -> None:
