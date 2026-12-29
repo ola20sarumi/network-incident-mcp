@@ -57,6 +57,25 @@ def server_db(monkeypatch, seeded) -> Path:
 
 
 @pytest.fixture
+def fake_rag(monkeypatch, seeded):
+    """Give the server a similar-incident index that uses a tiny stand-in embedding.
+
+    It needs chromadb (the optional "rag" extra) but not the 1 GB model, so it is
+    fast. Tests that use it are skipped when the extra is not installed.
+    """
+    pytest.importorskip("chromadb")
+    from network_incident_mcp import similar
+
+    conn = connect_read_only(seeded[0])
+    try:
+        index = similar.IncidentIndex(conn, similar.word_hash_embed, "word-hash-test")
+    finally:
+        conn.close()
+    monkeypatch.setattr(similar, "_index", index)
+    return index
+
+
+@pytest.fixture
 def anyio_backend():
     """Run async tests on asyncio (used by @pytest.mark.anyio)."""
     return "asyncio"

@@ -18,12 +18,17 @@ from network_incident_mcp.server import mcp
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "network_incident_mcp"
 
-# Modules that hold or write the true answers.
-ANSWER_MODULES = {"network_incident_mcp.faults", "network_incident_mcp.seed"}
+# Modules that hold or write the true answers. past_incidents.py lists the planted
+# fault devices (to keep them out of the history), so it counts as one too.
+ANSWER_MODULES = {
+    "network_incident_mcp.faults",
+    "network_incident_mcp.seed",
+    "network_incident_mcp.past_incidents",
+}
 
 
 def test_server_side_code_never_mentions_the_answer_key():
-    for name in ["server.py", "queries.py", "validation.py", "config.py"]:
+    for name in ["server.py", "queries.py", "similar.py", "validation.py", "config.py"]:
         source = (PACKAGE / name).read_text("utf-8").lower()
         # ("faults" itself is a normal word here; importing the faults module is
         # checked by the next test instead.)
@@ -60,6 +65,30 @@ async def test_no_tool_output_contains_answers(server_db, db, answer_key):
             logs = await client.call_tool("search_logs", {"device_id": device_id, "limit": 200})
             assert not logs.structured_content["truncated"]  # we really saw every line
             outputs += [status.structured_content, logs.structured_content]
+
+    everything = json.dumps(outputs)
+    assert answer_key["canary"].split("canary GUID ")[1] not in everything
+    for fault in answer_key["faults"]:
+        assert fault["root_cause"] not in everything
+        assert fault["fix"] not in everything
+        assert fault["trap"] not in everything
+
+
+@pytest.mark.anyio
+async def test_similar_incident_search_never_returns_answers(server_db, fake_rag, answer_key):
+    """Search the history with each fault's own secret root cause as the description.
+
+    That is the most direct way an agent could stumble on an answer, so if the
+    answers are not returned even then, they are not returned at all.
+    """
+    outputs = []
+    async with Client(mcp) as client:
+        for fault in answer_key["faults"]:
+            found = await client.call_tool(
+                "find_similar_incidents", {"description": fault["root_cause"], "top_k": 10}
+            )
+            assert found.is_error is False
+            outputs.append(found.structured_content["results"])
 
     everything = json.dumps(outputs)
     assert answer_key["canary"].split("canary GUID ")[1] not in everything
