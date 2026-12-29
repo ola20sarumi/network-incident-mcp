@@ -352,13 +352,20 @@ where they will be raised again.
 - [x] Add a canary string and usage rules to the evaluation answer key
       (`evaluation/README.md`).
 
+### Done (Phase 4)
+- [x] Type checker: `mypy` in CI (application code must be fully typed). It found 8
+      unclear types on first run; all fixed.
+- [x] Test coverage: `pytest-cov` with branch coverage, CI fails below 95%
+      (measured: 99%).
+
+### Skipped by choice
+- Pre-commit hooks: CI already runs ruff and mypy on every push.
+
 ### Open: raise these at the named phase
 | Item | Phase | Why |
 |---|---|---|
-| Type checker (`mypy` or `pyright`) in CI | 4 | Catches wrong types before runtime; common in professional Python projects |
-| Test coverage report (`pytest-cov`), optional README badge | 4 | Shows which code the tests don't reach |
-| Pre-commit hooks for ruff (optional) | 4 | Catches lint and format problems before each commit instead of in CI |
 | Evaluation hygiene: the agent reaches data only through MCP tools, never by reading repo files | 6 | Otherwise it can read `answer_key.json` and the results mean nothing |
+| Pin the Docker base image by digest (optional) | later | `python:3.12-slim` is a moving tag; a digest makes builds fully repeatable |
 
 ### Simplified on purpose (no action planned)
 - Hand-written schema instead of migrations: the database is rebuilt from scratch, never changed in place.
