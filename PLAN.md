@@ -1,0 +1,343 @@
+# network-incident-mcp: Project Plan
+
+Status: **approved 2026-12-29.**
+
+Decisions:
+- Package manager: **uv**
+- License: **MIT**
+- Generated database: **gitignored**; build it with one command
+- Docker: **GitHub Actions** builds the image and runs the tests inside it
+  (Docker isn't installed on the dev machine)
+
+A Python MCP server that lets an AI agent investigate network faults using
+**simulated data only**. Everything runs locally: no Azure, no paid services,
+no API keys.
+
+Phases 1–4 make up the first publishable version. Phases 5–6 come after that
+version is published.
+
+---
+
+## 0. MCP SDK version (checked 2026-12-29)
+
+- The latest stable version of the `mcp` package on PyPI is **2.4.1** (Dec 23, 2026). It needs Python >= 3.11.
+- In v2 the high-level server class is **`MCPServer`**:
+  `from mcp.server import MCPServer`.
+- The v1 import `from mcp.server.fastmcp import FastMCP` that many tutorials use
+  **does not work in v2**.
+- Tools are registered with `@mcp.tool()`. The input schema comes from the type hints and the docstring.
+- v2 has a `Client` class (`from mcp import Client`), and the docs say servers can be
+  tested in memory from pytest.
+- `mcp dev server.py` (from `mcp[cli]`) opens MCP Inspector.
+- **Still to check before Phase 2:** how tool errors are reported, how to run over
+  stdio, the stdio client, and the name of the in-memory test helper. I'll read
+  those pages of the official docs and show what they say before using them.
+- Pin: `mcp>=2.4,<3`.
+
+---
+
+## 1. Architecture
+
+```
+ AI client (Claude Desktop / Claude Code / MCP Inspector)
+        │  MCP over stdio
+        ▼
+ server.py       MCP layer: tool names, descriptions, turns errors into tool errors
+        │  plain Python function calls
+        ▼
+ validation.py   checks and normalises inputs (enums, IDs, timestamps, limits)
+ queries.py      database layer: parameterised SQL, returns dicts, no MCP imports
+        │  read-only connection (sqlite URI "mode=ro")
+        ▼
+ data/network.db  built by seed.py (fixed random seed)
+
+ evaluation/answer_key.json   written by seed.py, never read by the server
+```
+
+Design rules:
+- `queries.py` and `validation.py` never import `mcp`. They are plain Python,
+  easy to test and easy to explain.
+- `server.py` stays thin. Each tool validates its input, calls one query function and returns the result.
+- Read-only access is enforced by SQLite itself (`file:...?mode=ro`), so a write fails even if the code has a bug.
+- The DB path comes from the env var `NETWORK_INCIDENT_DB`, with a default of `data/network.db`.
+  If the file is missing, the server stops with a message telling you how to create it.
+
+---
+
+## 2. Folder structure
+
+```
+network-incident-mcp/
+├── pyproject.toml              # dependencies, ruff and pytest config
+├── README.md
+├── LICENSE
+├── PLAN.md
+├── .gitignore
+├── .dockerignore
+├── Dockerfile
+├── .github/workflows/ci.yml    # ruff + pytest (+ Docker build and test)
+├── src/network_incident_mcp/
+│   ├── __init__.py
+│   ├── config.py               # DB path and constants (limits, "simulated now")
+│   ├── models.py               # plain dataclasses that mirror the tables
+│   ├── topology.py             # sites, devices, links
+│   ├── faults.py               # the 4 planted faults + 1 distractor
+│   ├── background.py           # routine alarms and logs (noise)
+│   ├── past_incidents.py       # 30 resolved incidents
+│   ├── seed.py                 # builds the DB and writes the answer key
+│   ├── queries.py              # database layer
+│   ├── validation.py           # input checks + ValidationError
+│   └── server.py               # MCP tools
+├── data/                       # generated network.db (gitignored)
+├── evaluation/
+│   └── answer_key.json         # for evaluation only, never exposed by tools
+└── tests/
+    ├── conftest.py             # builds a fresh DB in a temp folder
+    ├── test_seed.py
+    ├── test_validation.py
+    ├── test_queries.py
+    ├── test_no_leakage.py
+    └── test_e2e_client.py
+```
+
+---
+
+## 3. Database schema (SQLite)
+
+### sites
+| column | type | notes |
+|---|---|---|
+| site_id | TEXT PK | e.g. `hq`, `ridge` |
+| name | TEXT | invented, e.g. "Harbor HQ" |
+| city | TEXT | invented |
+| region | TEXT | |
+
+### devices
+| column | type | notes |
+|---|---|---|
+| device_id | TEXT PK | e.g. `sw-hq-dist-01` |
+| hostname | TEXT | `sw-hq-dist-01.hq.example` |
+| device_type | TEXT | CHECK in (router, switch, firewall) |
+| role | TEXT | edge / core / wan / distribution / access |
+| vendor | TEXT | invented vendor names |
+| model | TEXT | invented |
+| site_id | TEXT FK → sites | |
+| mgmt_ip | TEXT | RFC 5737 ranges only |
+| status | TEXT | CHECK in (up, down, degraded, maintenance) |
+| last_seen | TEXT | ISO 8601 UTC |
+
+### links
+| column | type | notes |
+|---|---|---|
+| link_id | INTEGER PK | |
+| upstream_device_id | TEXT FK → devices | |
+| downstream_device_id | TEXT FK → devices | |
+| upstream_interface | TEXT | e.g. `Gi0/1` |
+| downstream_interface | TEXT | |
+| status | TEXT | CHECK in (up, down) |
+| | | UNIQUE(upstream_device_id, downstream_device_id) |
+
+### alarms
+| column | type | notes |
+|---|---|---|
+| alarm_id | TEXT PK | `ALM-0001` |
+| device_id | TEXT FK → devices | |
+| severity | TEXT | CHECK in (critical, major, minor, warning, info) |
+| alarm_type | TEXT | e.g. `LINK_DOWN`, `UNREACHABLE` |
+| message | TEXT | |
+| raised_at | TEXT | ISO 8601 UTC |
+| cleared_at | TEXT NULL | NULL means still active |
+
+### logs
+| column | type | notes |
+|---|---|---|
+| log_id | INTEGER PK | |
+| device_id | TEXT FK → devices | |
+| timestamp | TEXT | ISO 8601 UTC |
+| level | TEXT | syslog levels (emerg … debug) |
+| facility | TEXT | e.g. `LINK`, `OSPF`, `ENV`, `CONFIG` |
+| message | TEXT | |
+
+### incidents (past, resolved)
+| column | type | notes |
+|---|---|---|
+| incident_id | TEXT PK | `INC-1001` |
+| title | TEXT | |
+| severity | TEXT | |
+| site_id | TEXT FK → sites | |
+| opened_at | TEXT | |
+| resolved_at | TEXT | |
+| symptoms | TEXT | |
+| root_cause | TEXT | |
+| resolution | TEXT | |
+
+### incident_devices
+| column | type | notes |
+|---|---|---|
+| incident_id | TEXT FK → incidents | |
+| device_id | TEXT FK → devices | PK(incident_id, device_id) |
+
+Indexes: `alarms(raised_at)`, `alarms(device_id)`, `logs(device_id, timestamp)`.
+
+### Data rules
+- `random.Random(42)` drives all generated data, so every run builds the same database.
+- A fixed "simulated now" (`2026-03-10T12:00:00Z`) is used as the reference point for all timestamps.
+- Counts: 20 devices, 50 alarms, about 350 log lines, 30 past incidents.
+- All names are invented. IPs come only from RFC 5737 ranges (`192.0.2.0/24`,
+  `198.51.100.0/24`, `203.0.113.0/24`) and domains only from `.example`.
+
+### Topology (20 devices)
+| Site | Devices | Count |
+|---|---|---|
+| Harbor HQ (`hq`) | 1 firewall, 2 routers, 1 core switch, 1 distribution switch, 5 access switches under the distribution switch | 10 |
+| Ridge (`ridge`) | 1 firewall, 1 router, 2 switches | 4 |
+| Meadow (`meadow`) | 1 firewall, 1 router, 2 switches | 4 |
+| Summit (`summit`) | 1 router, 1 switch | 2 |
+
+The branch routers connect back to the HQ routers over the WAN.
+
+---
+
+## 4. MCP tools (all read-only)
+
+```python
+list_alarms(
+    severity: Literal["critical", "major", "minor", "warning", "info"] | None = None,
+    site: str | None = None,
+    since: str | None = None,      # ISO 8601
+    limit: int = 20,               # 1–100
+)
+
+get_device_status(device_id: str)
+
+search_logs(
+    query: str | None = None,      # case-insensitive substring, 1–200 chars
+    device_id: str | None = None,
+    start: str | None = None,      # ISO 8601
+    end: str | None = None,        # ISO 8601
+    limit: int = 50,               # 1–200
+)
+```
+
+What each tool returns:
+- `list_alarms`: alarms, newest first, plus `count`, `total_matching`, `truncated`.
+- `get_device_status`: the device's details, its `upstream` and `downstream` devices (with link status),
+  and its active alarm count.
+- `search_logs`: matching log lines, oldest first, plus `count`, `total_matching`, `truncated`.
+
+Validation and errors:
+- **Device and site IDs:** must match `^[a-z0-9-]{1,64}$`. An unknown ID gets a helpful error with a
+  "did you mean" suggestion (`difflib.get_close_matches`).
+- **Timestamps:** parsed with `datetime.fromisoformat`, and `start` must come before `end`.
+- **`search_logs`:** at least one filter is required.
+- **Search text:** `LIKE ? ESCAPE '\'` treats `%` and `_` as plain text.
+- **SQL safety:** every value goes in as a `?` parameter. User input is never pasted into the SQL text.
+- **Bad input:** raises `ValidationError` in the database layer, and the MCP layer reports it as a tool
+  error. The exact v2 error mechanism will be confirmed from the docs first.
+
+---
+
+## 5. Planted faults
+
+| # | Fault | What the agent can see | Root cause (answer key only) |
+|---|---|---|---|
+| F1 | Failed distribution switch `sw-hq-dist-01` | status `down`; critical UNREACHABLE / uplink-down alarms on **5 downstream access switches**; PSU warnings in its logs before it went silent | Power supply failure on the distribution switch. The downstream alarms are only symptoms. |
+| F2 | Firewall policy change at Ridge | VPN tunnel down alarm on `rtr-ridge-01` (router `degraded`, firewall still `up`); a "policy commit" log line just before the outage | A firewall rule change blocked IPsec traffic to HQ |
+| F3 | Flapping WAN link at Meadow | repeated raise/clear major alarms; rising CRC errors; interface up/down logs | Faulty optic on `rtr-meadow-01` Gi0/1 |
+| F4 | Quiet routing fault Summit ↔ HQ | only minor/warning alarms; OSPF neighbor stuck in ExStart; "MTU mismatch" logs after a maintenance window | Interface MTU changed during maintenance on `rtr-hq-02` |
+
+Distractors (to make it less trivial):
+- One device in planned `maintenance` that isn't a fault.
+- Old alarms that are already cleared.
+- Background info and notice logs.
+- Past incidents that look *similar* to the planted faults but aren't copies. These are useful for RAG in Phase 5.
+
+Keeping the answers hidden:
+- The database holds only symptoms. There's no answer column or answer table.
+- `evaluation/answer_key.json` sits outside the package and is excluded from the Docker image.
+- `test_no_leakage.py` checks that the server code never references the answer key or the evaluation folder.
+
+---
+
+## 6. Phases
+
+### Phase 1: Simulated data
+- `scenario.py` and `seed.py`: one command (`python -m network_incident_mcp.seed`) builds the DB.
+- Tests:
+  - two runs produce identical data (compared with `iterdump()`)
+  - row counts are right
+  - foreign keys are valid
+  - IPs are documentation-only
+  - each fault's evidence is in the DB
+
+### Phase 2: MCP server
+- Read the v2 docs first: tool errors, stdio, client, testing helper.
+- `validation.py`, `queries.py`, `server.py` with the 3 tools.
+
+### Phase 3: Tests
+- Normal use, empty results, invalid input (bad enum, bad dates, start after end, limit 0 or
+  10 000, unknown IDs).
+- SQL injection attempts such as `' OR 1=1 --` and `x'; DROP TABLE logs;--`, after which the tables
+  must still be intact.
+- A check that writes fail on the read-only connection.
+- One end-to-end test through the official MCP client.
+- Step-by-step MCP Inspector instructions (`mcp dev`, which needs Node.js).
+
+### Phase 4: Publishable version
+- Dockerfile (python slim image, builds the DB at image build time, runs as non-root).
+- GitHub Actions: ruff + pytest on Python 3.11 and 3.13, then a Docker build that runs the tests inside the image.
+- README sections:
+  - the problem
+  - architecture diagram in Mermaid
+  - quick start
+  - client setup (Claude Desktop / Claude Code)
+  - tool list
+  - example questions
+  - design decisions
+  - limitations
+  - demo GIF placeholder
+  - a clear statement that all data is simulated
+  - a note that it was built with Claude Code
+  - no results that weren't measured
+- **Stop here** so you can publish.
+
+### Phase 5: RAG (after publishing)
+- `find_similar_incidents(description, top_k)` using local sentence-transformers and ChromaDB.
+  It returns similarity scores and incident IDs as sources.
+- It's an optional install (`pip install .[rag]`) so the core server stays light.
+
+### Phase 6: Report and evaluation
+- `draft_incident_report`: returns a draft only, and never sends or saves anything.
+- 15 evaluation questions with expected answers, a scoring rubric and a results table
+  filled in only from real runs.
+
+---
+
+## 7. Way of working
+- One phase at a time. After each phase: run the tests, show the real output, explain the key
+  decisions, then stop and wait for "continue".
+- `git init` at the start of Phase 1, then small commits with clear messages.
+  No Co-Authored-By lines. No pushing.
+
+---
+
+## 8. Risks
+1. **Docker isn't installed on this machine**, so I can't confirm locally that tests pass in Docker.
+2. **SDK v2 is recent.** Most examples online are v1, so I'll use only the official v2 docs and pin the version.
+3. **Python 3.14 is installed locally but the project supports 3.11+.** CI tests 3.11 and 3.13 to
+   catch use of newer features.
+4. **Phase 5 is heavy.** It pulls in PyTorch, and ChromaDB wheels can be slow to support new Python
+   versions on Windows. The embedding model needs one internet download (no API key).
+5. **Phase 6 needs an AI to answer the questions.** With no API keys, those runs happen by hand in
+   Claude Code or Claude Desktop. The results table shows only runs we actually did.
+6. **Generated data can be too easy.** The distractors and the quiet F4 fault are there to counter that.
+7. **MCP Inspector needs Node.js** (not checked yet on this machine).
+
+---
+
+## 9. Open questions
+1. **Docker:** will you install Docker Desktop for local testing, or should GitHub Actions build the image and run the tests in it?
+2. **Package manager:** `uv` (used by the SDK docs, recommended) or `pip` + `venv`? The README can show both.
+3. **Database file:** gitignore it and generate it with one command (recommended), or commit it?
+4. **License:** MIT?
+5. Any changes to the faults, the topology, or the tool return shapes?
