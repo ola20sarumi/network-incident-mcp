@@ -32,6 +32,7 @@ flowchart TD
     server["server.py<br/>MCP layer: tool definitions, errors to ToolError"]
     validation["validation.py<br/>input checks"]
     queries["queries.py<br/>parameterised SQL, result limits"]
+    similar["similar.py (optional)<br/>local embeddings + in-memory ChromaDB"]
     db[("data/network.db<br/>SQLite, opened read-only")]
     seed["seed.py<br/>builds the simulated data"]
     key["evaluation/answer_key.json<br/>evaluation only"]
@@ -39,7 +40,9 @@ flowchart TD
     client -- "MCP over stdio" --> server
     server --> validation
     server --> queries
+    server --> similar
     queries -- "mode=ro" --> db
+    similar -- "reads past incidents" --> db
     seed -- writes --> db
     seed -- writes --> key
     server -. "never reads" .-> key
@@ -66,6 +69,21 @@ The seed command ends by printing this line.
 
 To try the tools by hand, see [Checking the server with MCP Inspector](docs/testing-with-inspector.md).
 
+### Similar-incident search (optional)
+
+`find_similar_incidents` needs extra libraries (sentence-transformers, ChromaDB and
+PyTorch, about 1 GB in total), so they are not installed by default.
+
+```
+uv sync --extra rag
+```
+
+The first search downloads a small embedding model
+([all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2))
+from Hugging Face once. No account or API key is needed, and after that it runs
+offline. Without the extra, the other three tools work normally and
+`find_similar_incidents` returns a message saying how to install it.
+
 ### With Docker
 
 ```
@@ -74,7 +92,8 @@ docker run --rm -i network-incident-mcp
 ```
 
 The image builds its own database, runs as a non-root user and doesn't contain the
-answer key. `-i` keeps stdin open, which MCP over stdio needs.
+answer key. `-i` keeps stdin open, which MCP over stdio needs. The image includes the
+core server only, without the optional similar-incident search.
 
 ## Client setup
 
@@ -104,6 +123,9 @@ then restart Claude Desktop.
 
 On Windows, write the path with double backslashes, e.g. `"C:\\Users\\you\\network-incident-mcp"`.
 
+If you installed the optional extra, add `"--extra", "rag"` after `"run"` (or
+`--extra rag` after `run` in the Claude Code command).
+
 To use the Docker image instead, set `"command": "docker"` and
 `"args": ["run", "--rm", "-i", "network-incident-mcp"]`.
 
@@ -111,13 +133,14 @@ The database location can be changed with the `NETWORK_INCIDENT_DB` environment 
 
 ## Tools
 
-All three tools are read-only and marked with `readOnlyHint`.
+All four tools are read-only and marked with `readOnlyHint`.
 
 | Tool | Parameters | Returns |
 |---|---|---|
 | `list_alarms` | `severity` (critical/major/minor/warning/info), `site`, `since` (ISO 8601), `limit` (1–100, default 20) | Alarms, newest first, active and cleared |
 | `get_device_status` | `device_id` | Device details, status, active alarms, and the upstream and downstream devices with link status |
 | `search_logs` | `query` (text), `device_id`, `start`, `end`, `limit` (1–200, default 50). At least one filter is required. | Log lines, oldest first |
+| `find_similar_incidents` (optional extra) | `description` (the symptoms in plain words), `top_k` (1–10, default 3) | Past incidents with a `similarity` score (0–1), their root cause and fix, and `sources` (the incident IDs) |
 
 List results include `count`, `total_matching` and `truncated`, so the agent knows
 when it isn't seeing everything. Bad input returns a tool error that says how to
@@ -132,6 +155,7 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 - "Is the WAN link at Meadow stable? What do the logs say about it?"
 - "Summit users report slow access to HQ but nothing is down. Investigate."
 - "Is sw-meadow-acc-01 a problem?"
+- "Have we seen anything like the Summit latency problem before, and how was it fixed?"
 
 ## Design decisions
 
@@ -152,23 +176,39 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 - **Answers are kept away from the agent.** The database holds only symptoms. The
   answer key is used only for evaluation, carries a canary string, and tests check
   that no tool ever returns it. See [evaluation/README.md](evaluation/README.md).
+- **The history hints, it doesn't answer.** Past incidents of the same kind as a planted
+  fault always happened on other devices. Similar-incident search can suggest what to
+  check, but the agent still has to find the faulty device in the alarms and logs.
+- **Similar-incident search matches symptoms.** Only each past incident's title and
+  symptoms are embedded, because the agent describes symptoms, not causes.
+- **The search index is built in memory on first use.** Embedding 30 incidents takes
+  under a second, so there is no index file that could go out of date. ChromaDB's
+  anonymous usage reporting is turned off.
+- **RAG is optional.** The libraries are large, so the core server installs without
+  them. On Linux, PyTorch comes from its CPU-only index, which avoids GPU libraries
+  the project never uses.
 
 ## Testing and quality
 
 ```
-uv run pytest --cov     # tests with branch coverage (fails below 95%)
+uv run pytest           # core tests (similar-incident tests are skipped without the extra)
+uv sync --extra rag
+uv run pytest --cov     # every test, with branch coverage (fails below 95%)
 uv run ruff check       # lint
 uv run ruff format --check
 uv run mypy             # type check
 ```
 
-Measured locally on Windows 11 with Python 3.12, **181 tests pass with 99% branch coverage.**
-The tests cover normal use, empty results, invalid input, SQL injection attempts,
-read-only enforcement, answer-key leakage, and end-to-end calls through an MCP client
-(in memory and as a subprocess over stdio).
+Measured locally on Windows 11 with Python 3.12 and the `rag` extra installed,
+**214 tests pass with 99% branch coverage** (98.98%). Without the extra, 194 pass and
+the 20 similar-incident tests are skipped. The tests cover normal use, empty results,
+invalid input, SQL injection attempts, read-only enforcement, answer-key leakage,
+end-to-end calls through an MCP client (in memory and as a subprocess over stdio), and
+similar-incident search with both a small stand-in and the real embedding model.
 
-CI runs lint, mypy and the tests on Python 3.11, 3.12 and 3.13, runs the test suite
-inside Docker, and checks that the Docker image works as an MCP server.
+CI runs lint and mypy, the core tests on Python 3.11, 3.12 and 3.13, the full suite
+with the real model and coverage, the test suite inside Docker, and a check that the
+Docker image works as an MCP server.
 
 ## Limitations
 
@@ -181,16 +221,21 @@ inside Docker, and checks that the Docker image works as an MCP server.
 - **Simplified logs.** Lines look like syslog but don't follow RFC 5424 exactly.
 - **Local stdio only.** No HTTP transport or authentication, because the server runs
   on your own machine.
+- **Small search model, small history.** all-MiniLM-L6-v2 is a compact English model,
+  and there are only 30 past incidents. Similarity scores rank results; they are not
+  probabilities, and there is no fixed score that means "a match".
+- **A slow first search.** The first call loads the model, which took about 15 seconds
+  locally. Later calls are fast.
 - **No measured agent accuracy yet.** How well an agent finds the root causes hasn't
   been evaluated. That is planned in [PLAN.md](PLAN.md) and will be reported only
   from real runs.
 
 ## Project status
 
-Phases 1–4 of the [plan](PLAN.md) are complete. They cover the simulated data, the
-MCP server, the tests and this publishable version. Next come finding similar past
-incidents with local embeddings (RAG), a draft incident report tool, and an
-evaluation with 15 questions.
+Phases 1–5 of the [plan](PLAN.md) are complete. They cover the simulated data, the
+MCP server, the tests, the publishable version and similar-incident search with local
+embeddings (RAG). Next come a draft incident report tool and an evaluation with 15
+questions.
 
 ## Built with
 

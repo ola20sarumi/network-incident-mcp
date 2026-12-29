@@ -303,10 +303,20 @@ Keeping the answers hidden:
   - no results that weren't measured
 - **Stop here** so you can publish.
 
-### Phase 5: RAG (after publishing)
-- `find_similar_incidents(description, top_k)` using local sentence-transformers and ChromaDB.
-  It returns similarity scores and incident IDs as sources.
-- It's an optional install (`pip install .[rag]`) so the core server stays light.
+### Phase 5: RAG (after publishing) - done 2026-12-29
+- `find_similar_incidents(description, top_k)` using local sentence-transformers
+  (all-MiniLM-L6-v2) and an in-memory ChromaDB collection. It returns similarity scores
+  and incident IDs as sources.
+- It's an optional install (`uv sync --extra rag`, about 1 GB) so the core server stays light.
+  On Linux, PyTorch comes from its CPU-only index.
+- Decisions approved before building it.
+  1. A data fix. Three of the four faults had a past incident with the same cause on the
+     same device, which would have given the answers away. Fault-like incident types now
+     happen only on other devices.
+  2. RAG is an optional extra.
+  3. The Docker image stays core-only. The full suite with the real model runs in its own CI job.
+- Only title and symptoms are embedded (not the root cause), the index is built in memory
+  on first use, and ChromaDB telemetry is off.
 
 ### Phase 6: Report and evaluation
 - `draft_incident_report`: returns a draft only, and never sends or saves anything.
