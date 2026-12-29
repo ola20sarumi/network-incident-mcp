@@ -10,6 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
+network-incident-mcp = "network_incident_mcp.server:main"
 network-incident-seed = "network_incident_mcp.seed:main"
 
 [dependency-groups]
