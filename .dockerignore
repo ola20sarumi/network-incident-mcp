@@ -1,0 +1,14 @@
+# Keep the build context small and free of local state.
+.git
+.github
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.coverage
+htmlcov
+coverage.xml
+data/*.db
+.env
+docs
