@@ -1,0 +1,30 @@
+# Dependabot opens pull requests when a dependency or a GitHub Action has a new
+# version, so pinned versions (uv.lock, action SHAs) don't silently go stale.
+# Security fixes are proposed as soon as they are known, regardless of this schedule.
+version: 2
+updates:
+  # Python dependencies in pyproject.toml / uv.lock
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    # Wait a week before proposing a brand-new release, so broken or malicious
+    # releases are usually caught (and pulled) by others first.
+    cooldown:
+      default-days: 7
+    # One pull request for all minor and patch updates, instead of one per package.
+    groups:
+      python-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Actions used in .github/workflows (pinned by commit SHA)
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
