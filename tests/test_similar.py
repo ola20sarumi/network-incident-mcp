@@ -245,11 +245,13 @@ FAULT_DESCRIPTIONS = [
 @pytest.mark.parametrize(
     ("fault", "description", "expected"), FAULT_DESCRIPTIONS, ids=[f[0] for f in FAULT_DESCRIPTIONS]
 )
+@pytest.mark.slow
 def test_real_model_finds_the_right_kind_of_past_incident(real_index, fault, description, expected):
     top = real_index.search(description, top_k=1)["results"][0]
     assert expected.lower() in top["title"].lower(), f"{fault}: top result was {top['title']!r}"
 
 
+@pytest.mark.slow
 def test_real_model_scores_unrelated_text_lower(real_index):
     related = real_index.search("switches unreachable, power supply failed", top_k=1)
     unrelated = real_index.search("the coffee machine on floor three is broken", top_k=1)

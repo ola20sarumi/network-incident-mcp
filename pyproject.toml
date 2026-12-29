@@ -71,6 +71,11 @@ disallow_untyped_defs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# --strict-markers: a mistyped marker name is an error instead of being ignored.
+addopts = ["--strict-markers"]
+markers = [
+    "slow: loads the real embedding model (skip with: pytest -m \"not slow\")",
+]
 
 [tool.coverage.run]
 source = ["network_incident_mcp"]
