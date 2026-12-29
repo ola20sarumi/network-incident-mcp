@@ -9,7 +9,7 @@ the seeded random number generator.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from network_incident_mcp.config import to_iso
 from network_incident_mcp.models import Device, Incident, Site
@@ -29,11 +29,22 @@ class IncidentTemplate(TypedDict):
     symptoms: str
     root_cause: str
     resolution: str
+    # True for the four kinds of incident that look like a planted fault (F1-F4).
+    resembles_planted_fault: NotRequired[bool]
+    # Sites where this incident cannot happen (e.g. HQ cannot lose its VPN to HQ).
+    exclude_sites: NotRequired[tuple[str, ...]]
 
+
+# The devices where the planted faults happen. A past incident that looks like a
+# planted fault is never placed on one of these, so the history can hint at the
+# kind of cause but never names the faulty device. Without this rule, three of
+# the four faults had a past incident with the same cause on the same device.
+PLANTED_FAULT_DEVICES = {"sw-hq-dist-01", "fw-ridge-01", "rtr-meadow-01", "rtr-hq-02"}
 
 TEMPLATES: list[IncidentTemplate] = [
     {
         "title": "Switches unreachable after power supply failure on {device}",
+        "resembles_planted_fault": True,
         "severity": "critical",
         "device_types": ("switch",),
         "symptoms": "Several devices at {site} stopped answering polls within one minute. "
@@ -43,6 +54,8 @@ TEMPLATES: list[IncidentTemplate] = [
     },
     {
         "title": "VPN to HQ down after firewall change at {site}",
+        "exclude_sites": ("hq",),
+        "resembles_planted_fault": True,
         "severity": "major",
         "device_types": ("firewall",),
         "symptoms": "Branch users at {site} could not reach HQ applications. IPsec tunnel "
@@ -53,6 +66,7 @@ TEMPLATES: list[IncidentTemplate] = [
     },
     {
         "title": "WAN link flapping on {device}",
+        "resembles_planted_fault": True,
         "severity": "major",
         "device_types": ("router",),
         "symptoms": "Repeated link up/down alarms on the WAN interface of {device}, rising "
@@ -63,6 +77,7 @@ TEMPLATES: list[IncidentTemplate] = [
     },
     {
         "title": "OSPF adjacency stuck after interface change on {device}",
+        "resembles_planted_fault": True,
         "severity": "minor",
         "device_types": ("router",),
         "symptoms": "OSPF neighbor of {device} stuck in EXSTART/EXCHANGE. Traffic used a "
@@ -149,7 +164,12 @@ def past_incidents(rng: StableRandom, devices: list[Device], sites: list[Site]) 
     incidents = []
     for i in range(INCIDENT_COUNT):
         template = TEMPLATES[i % len(TEMPLATES)]  # every template is used 2 or 3 times
-        device = rng.choice([d for d in devices if d.device_type in template["device_types"]])
+        candidates = [d for d in devices if d.device_type in template["device_types"]]
+        if template.get("resembles_planted_fault", False):
+            candidates = [d for d in candidates if d.device_id not in PLANTED_FAULT_DEVICES]
+        excluded_sites = template.get("exclude_sites", ())
+        candidates = [d for d in candidates if d.site_id not in excluded_sites]
+        device = rng.choice(candidates)
         names = {"device": device.device_id, "site": site_names[device.site_id]}
 
         opened = HISTORY_START + timedelta(

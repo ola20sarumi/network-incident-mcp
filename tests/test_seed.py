@@ -74,7 +74,7 @@ def data_fingerprint(conn: sqlite3.Connection) -> str:
 
 # If you change the simulated data on purpose, run the tests, copy the new
 # fingerprint from the failure message and paste it here.
-EXPECTED_FINGERPRINT = "af35cd9b939c90db7bf06749d88c5692cff50abb0934fda7e1c2bfbf1c223fbf"
+EXPECTED_FINGERPRINT = "571c8f8855e32dd5f28c8cab42e049a8ae52e4939896f84799c236cc47964b0a"
 
 
 def test_data_is_identical_on_every_python_version(db):
@@ -271,6 +271,37 @@ def test_answer_key_and_evaluation_readme_carry_the_canary(answer_key):
 def test_canary_is_not_in_the_database(db, answer_key):
     guid = answer_key["canary"].split("canary GUID ")[1]
     assert not any(guid in text for text in all_text_values(db))
+
+
+# A word from the title of the past-incident type that looks like each fault.
+SIMILAR_INCIDENT_TITLE = {
+    "F1": "power supply",
+    "F2": "firewall change",
+    "F3": "flapping",
+    "F4": "OSPF",
+}
+
+
+def test_history_hints_at_each_fault_without_naming_its_device(db, answer_key):
+    """Past incidents may show the *kind* of cause, never the faulty device itself."""
+    for fault in answer_key["faults"]:
+        title_word = SIMILAR_INCIDENT_TITLE[fault["id"]]
+        similar = db.execute(
+            "SELECT i.incident_id, d.device_id FROM incidents AS i"
+            " JOIN incident_devices AS d ON d.incident_id = i.incident_id"
+            " WHERE i.title LIKE ?",
+            (f"%{title_word}%",),
+        ).fetchall()
+        assert similar, f"{fault['id']}: no similar past incident to learn from"
+        on_same_device = [row[0] for row in similar if row[1] == fault["root_cause_device"]]
+        assert on_same_device == [], f"{fault['id']}: history names the device {on_same_device}"
+
+
+def test_hq_never_loses_its_vpn_to_itself(db):
+    rows = db.execute(
+        "SELECT incident_id FROM incidents WHERE title LIKE 'VPN to HQ down%' AND site_id = 'hq'"
+    ).fetchall()
+    assert rows == []
 
 
 def test_committed_answer_key_is_up_to_date(answer_key):
