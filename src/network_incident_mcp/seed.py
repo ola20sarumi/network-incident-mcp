@@ -220,7 +220,8 @@ def build_database(db_path: Path, answer_key_path: Path | None = None) -> dict:
         conn.close()
 
     # 5. Build the answer key: each fault's answer plus the IDs of its alarms.
-    faults, distractors = [], []
+    faults: list[dict] = []
+    distractors: list[dict] = []
     for fault in planted:
         entry = dict(fault.answer)
         entry["alarm_ids"] = [

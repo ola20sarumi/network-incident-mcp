@@ -12,6 +12,7 @@ never reads.
 All faults happen on the simulated day 2026-03-10 (simulated "now" is 12:00 UTC).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from network_incident_mcp.models import Alarm, Device, Link, LogLine
@@ -41,13 +42,17 @@ def _set_link_status(links: list[Link], upstream: str, downstream: str, status: 
     raise ValueError(f"No link from {upstream} to {downstream}")
 
 
-def _alarms(fault_id: str, rows: list[tuple]) -> list[Alarm]:
-    """Rows are (device_id, severity, alarm_type, message, raised_at, cleared_at)."""
+# (device_id, severity, alarm_type, message, raised_at, cleared_at)
+AlarmRow = tuple[str, str, str, str, str, str | None]
+# (device_id, timestamp, level, facility, message)
+LogRow = tuple[str, str, str, str, str]
+
+
+def _alarms(fault_id: str, rows: Sequence[AlarmRow]) -> list[Alarm]:
     return [Alarm(*row, fault=fault_id) for row in rows]
 
 
-def _logs(rows: list[tuple]) -> list[LogLine]:
-    """Rows are (device_id, timestamp, level, facility, message)."""
+def _logs(rows: Sequence[LogRow]) -> list[LogLine]:
     return [LogLine(*row) for row in rows]
 
 

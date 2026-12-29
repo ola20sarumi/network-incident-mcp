@@ -10,6 +10,7 @@ import sys
 
 import pytest
 from mcp import Client, StdioServerParameters
+from mcp.types import CallToolResult, TextContent
 
 from network_incident_mcp.config import DB_ENV_VAR
 from network_incident_mcp.server import mcp
@@ -19,6 +20,13 @@ pytestmark = pytest.mark.anyio
 EXPECTED_TOOLS = {"list_alarms", "get_device_status", "search_logs"}
 
 
+def text_of(result: CallToolResult) -> str:
+    """The text of a tool result. Content could be images or audio, so check first."""
+    first = result.content[0]
+    assert isinstance(first, TextContent)
+    return first.text
+
+
 async def test_server_lists_three_read_only_tools_with_schemas(server_db):
     async with Client(mcp) as client:
         tools = (await client.list_tools()).tools
@@ -26,6 +34,7 @@ async def test_server_lists_three_read_only_tools_with_schemas(server_db):
     assert {t.name for t in tools} == EXPECTED_TOOLS
     for tool in tools:
         assert tool.description, f"{tool.name} has no description"
+        assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True
         assert tool.output_schema is not None
         for name, schema in tool.input_schema["properties"].items():
@@ -63,7 +72,7 @@ async def test_an_investigation_of_fault_f1(server_db):
 async def test_results_are_also_sent_as_text_for_simple_clients(server_db):
     async with Client(mcp) as client:
         result = await client.call_tool("get_device_status", {"device_id": "rtr-hq-02"})
-    assert result.content and '"device_id":"rtr-hq-02"' in result.content[0].text.replace(" ", "")
+    assert '"device_id":"rtr-hq-02"' in text_of(result).replace(" ", "")
 
 
 async def test_empty_result_is_success_not_error(server_db):
@@ -90,7 +99,7 @@ async def test_bad_input_returns_a_tool_error_with_a_helpful_message(
     async with Client(mcp) as client:
         result = await client.call_tool(tool, arguments)
     assert result.is_error is True
-    assert expected_text in result.content[0].text
+    assert expected_text in text_of(result)
 
 
 async def test_missing_database_tells_the_user_how_to_build_it(monkeypatch, tmp_path):
@@ -98,7 +107,7 @@ async def test_missing_database_tells_the_user_how_to_build_it(monkeypatch, tmp_
     async with Client(mcp) as client:
         result = await client.call_tool("list_alarms", {})
     assert result.is_error is True
-    assert "uv run network-incident-seed" in result.content[0].text
+    assert "uv run network-incident-seed" in text_of(result)
 
 
 async def test_server_works_over_stdio_as_a_subprocess(server_db):

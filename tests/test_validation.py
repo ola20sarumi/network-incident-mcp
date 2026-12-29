@@ -30,7 +30,7 @@ def test_identifier_rejects_bad_characters_and_length(bad):
 
 def test_identifier_rejects_non_strings():
     with pytest.raises(ValidationError, match="must be a string"):
-        validate_identifier(42, "device_id")
+        validate_identifier(42, "device_id")  # type: ignore[arg-type]  # wrong type on purpose
 
 
 # --- Severity --------------------------------------------------------------------

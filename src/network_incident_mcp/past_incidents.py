@@ -9,6 +9,7 @@ the seeded random number generator.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import TypedDict
 
 from network_incident_mcp.config import to_iso
 from network_incident_mcp.models import Device, Incident, Site
@@ -18,7 +19,19 @@ INCIDENT_COUNT = 30
 HISTORY_START = datetime(2025, 1, 1, tzinfo=UTC)
 HISTORY_END = datetime(2026, 2, 28, tzinfo=UTC)
 
-TEMPLATES = [
+
+class IncidentTemplate(TypedDict):
+    """One kind of past incident. {device} and {site} are filled in later."""
+
+    title: str
+    severity: str
+    device_types: tuple[str, ...]  # the kinds of device this incident can happen on
+    symptoms: str
+    root_cause: str
+    resolution: str
+
+
+TEMPLATES: list[IncidentTemplate] = [
     {
         "title": "Switches unreachable after power supply failure on {device}",
         "severity": "critical",
