@@ -12,7 +12,10 @@ This module does not import MCP. server.py wraps these functions as MCP tools.
 import difflib
 import sqlite3
 from pathlib import Path
-from typing import TypedDict
+
+# typing_extensions, not typing: on Python 3.11 Pydantic (which the MCP SDK uses to
+# build output schemas) only understands the typing_extensions version.
+from typing_extensions import TypedDict
 
 from network_incident_mcp.validation import (
     ALARMS_DEFAULT_LIMIT,
