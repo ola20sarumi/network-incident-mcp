@@ -39,7 +39,7 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM"]
 
 [tool.mypy]
 python_version = "3.11"
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]
 check_untyped_defs = true  # also check the bodies of functions without type hints
 warn_unused_ignores = true
 warn_redundant_casts = true
