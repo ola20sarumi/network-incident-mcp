@@ -9,6 +9,7 @@ dist/
 # Tool caches
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
 
 # Generated database (build it with: uv run network-incident-seed)
 data/*.db
@@ -22,3 +23,8 @@ Thumbs.db
 
 # Local secrets (never commit)
 .env
+
+# Coverage output
+.coverage
+htmlcov/
+coverage.xml
