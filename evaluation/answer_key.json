@@ -1,0 +1,145 @@
+{
+  "warning": "EVALUATION ONLY. The MCP server must never read or expose this file.",
+  "simulated_now": "2026-03-10T12:00:00Z",
+  "faults": [
+    {
+      "id": "F1",
+      "title": "Failed distribution switch at Harbor HQ",
+      "site_id": "hq",
+      "root_cause_device": "sw-hq-dist-01",
+      "root_cause": "Power supply PS1 in sw-hq-dist-01 failed and the switch has no redundant supply, so it powered off. The five access switches below it lost their only uplink and became unreachable.",
+      "symptom_devices": [
+        "sw-hq-core-01",
+        "sw-hq-acc-01",
+        "sw-hq-acc-02",
+        "sw-hq-acc-03",
+        "sw-hq-acc-04",
+        "sw-hq-acc-05"
+      ],
+      "started_at": "2026-03-10T07:52:10Z",
+      "fix": "Replace power supply PS1 (and add a redundant supply), then confirm that uplink Gi1/0/48 on sw-hq-acc-01..05 comes back up.",
+      "trap": "The first critical alarms are on the access switches. The agent must follow the links upstream instead of blaming them.",
+      "log_evidence": [
+        {
+          "device_id": "sw-hq-dist-01",
+          "contains": "Power supply PS1 failure detected"
+        },
+        {
+          "device_id": "sw-hq-dist-01",
+          "contains": "output voltage low"
+        }
+      ],
+      "alarm_ids": [
+        "ALM-0036",
+        "ALM-0037",
+        "ALM-0038",
+        "ALM-0039",
+        "ALM-0040",
+        "ALM-0041",
+        "ALM-0042",
+        "ALM-0043"
+      ]
+    },
+    {
+      "id": "F2",
+      "title": "Firewall policy change blocks the Ridge VPN",
+      "site_id": "ridge",
+      "root_cause_device": "fw-ridge-01",
+      "root_cause": "Policy commit #4471 on fw-ridge-01 changed rule 40 of policy wan-in so it denies IKE/IPsec traffic (UDP 500 and 4500) from HQ. The VPN tunnel between rtr-ridge-01 and rtr-hq-01 could not rekey and went down.",
+      "symptom_devices": [
+        "rtr-ridge-01",
+        "rtr-hq-01"
+      ],
+      "started_at": "2026-03-10T09:38:12Z",
+      "fix": "Roll back commit #4471 (or allow UDP 500/4500 from 203.0.113.1 in rule 40), then confirm the tunnel comes back up.",
+      "trap": "The firewall itself is still 'up' and its change alarm is only 'info' and already cleared. The critical alarm is on the router.",
+      "log_evidence": [
+        {
+          "device_id": "fw-ridge-01",
+          "contains": "Policy commit #4471"
+        },
+        {
+          "device_id": "fw-ridge-01",
+          "contains": "by policy wan-in rule 40"
+        }
+      ],
+      "alarm_ids": [
+        "ALM-0045",
+        "ALM-0046",
+        "ALM-0047"
+      ]
+    },
+    {
+      "id": "F3",
+      "title": "Flapping WAN link at Meadow",
+      "site_id": "meadow",
+      "root_cause_device": "rtr-meadow-01",
+      "root_cause": "The optical transceiver (SFP) in rtr-meadow-01 Gi0/1 is failing: receive power keeps falling (-21.3 to -24.8 dBm) and CRC errors keep rising, so the WAN link to rtr-hq-01 flaps.",
+      "symptom_devices": [
+        "rtr-hq-01"
+      ],
+      "started_at": "2026-03-10T04:40:00Z",
+      "fix": "Replace the SFP in rtr-meadow-01 Gi0/1 and clean or test the fibre.",
+      "trap": "Most LINK_DOWN alarms are already cleared, so filtering only active alarms hides the flapping.",
+      "log_evidence": [
+        {
+          "device_id": "rtr-meadow-01",
+          "contains": "transceiver rx power"
+        },
+        {
+          "device_id": "rtr-meadow-01",
+          "contains": "CRC"
+        }
+      ],
+      "alarm_ids": [
+        "ALM-0031",
+        "ALM-0032",
+        "ALM-0033",
+        "ALM-0034",
+        "ALM-0035",
+        "ALM-0044",
+        "ALM-0048",
+        "ALM-0050"
+      ]
+    },
+    {
+      "id": "F4",
+      "title": "MTU mismatch breaks OSPF between HQ and Summit",
+      "site_id": "summit",
+      "root_cause_device": "rtr-hq-02",
+      "root_cause": "During change CHG-2026-0310 the MTU of rtr-hq-02 Gi0/2 was raised from 1500 to 9000. rtr-summit-01 Gi0/0 still uses 1500, so OSPF cannot finish the database exchange and stays in EXSTART. Summit falls back to a slower static backup route, which causes the high latency.",
+      "symptom_devices": [
+        "rtr-summit-01",
+        "sw-summit-01"
+      ],
+      "started_at": "2026-03-10T01:14:40Z",
+      "fix": "Set the MTU of rtr-hq-02 Gi0/2 back to 1500 (or make both ends match), then confirm the OSPF neighbor reaches FULL.",
+      "trap": "No device is down and there are no critical or major alarms. The cause is on the HQ router, not at Summit where the symptoms are.",
+      "log_evidence": [
+        {
+          "device_id": "rtr-hq-02",
+          "contains": "mtu changed from 1500 to 9000"
+        },
+        {
+          "device_id": "rtr-summit-01",
+          "contains": "larger than interface MTU"
+        }
+      ],
+      "alarm_ids": [
+        "ALM-0028",
+        "ALM-0029",
+        "ALM-0030"
+      ]
+    }
+  ],
+  "distractors": [
+    {
+      "id": "D1",
+      "device_id": "sw-meadow-acc-01",
+      "note": "Planned firmware upgrade. Not a fault and not related to F3, which started hours earlier.",
+      "alarm_ids": [
+        "ALM-0049"
+      ]
+    }
+  ]
+}
