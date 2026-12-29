@@ -10,6 +10,15 @@ dependencies = [
     "typing-extensions>=4.12",
 ]
 
+[project.optional-dependencies]
+# Similar-incident search (find_similar_incidents). Large (about 1 GB with PyTorch),
+# so it is optional: install with  uv sync --extra rag
+rag = [
+    "chromadb>=1.5,<2",
+    "sentence-transformers>=6.3,<7",
+    "torch>=2.16",
+]
+
 [project.scripts]
 network-incident-mcp = "network_incident_mcp.server:main"
 network-incident-seed = "network_incident_mcp.seed:main"
@@ -21,6 +30,16 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.8",
 ]
+
+# On Linux, take PyTorch from its CPU-only index. The default Linux build bundles
+# GPU (CUDA) libraries that this project never uses and that are much larger.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [build-system]
 requires = ["hatchling>=1.27"]
