@@ -5,7 +5,9 @@ They still need chromadb (the optional "rag" extra) and are skipped without it.
 The tests at the bottom load the real model and are skipped if it is not installed.
 """
 
+import re
 import sys
+from pathlib import Path
 
 import pytest
 from mcp import Client
@@ -189,6 +191,17 @@ async def test_tool_works_through_an_mcp_client(server_db, fake_rag):
 # =============================================================================
 # The real embedding model (needs the full "rag" extra; downloads it once)
 # =============================================================================
+
+
+def test_model_revision_is_a_full_commit_hash():
+    assert re.fullmatch(r"[0-9a-f]{40}", similar.MODEL_REVISION)
+
+
+def test_ci_cache_key_matches_the_pinned_model_revision():
+    path = Path(__file__).resolve().parents[1] / ".github" / "workflows" / "ci.yml"
+    if not path.exists():  # e.g. inside the Docker image, which leaves out .github
+        pytest.skip("CI workflow not available here")
+    assert f"hf-all-MiniLM-L6-v2-{similar.MODEL_REVISION}" in path.read_text("utf-8")
 
 
 @pytest.fixture(scope="module")

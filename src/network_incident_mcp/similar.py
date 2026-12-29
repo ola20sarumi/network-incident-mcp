@@ -29,6 +29,10 @@ from typing_extensions import TypedDict
 from network_incident_mcp.validation import ValidationError, validate_limit
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+# The exact Hugging Face commit of the model. Pinning it means the files can't change
+# without us noticing: results stay the same and no unreviewed files are downloaded.
+# To upgrade, change this hash, run the tests, and update the cache key in CI.
+MODEL_REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
 DEFAULT_TOP_K = 3
 MAX_TOP_K = 10
 DESCRIPTION_MIN_LENGTH = 3
@@ -182,7 +186,12 @@ def load_sentence_transformer() -> EmbedFunction:
             "Install them with: uv sync --extra rag"
         ) from exc
     try:
-        model = SentenceTransformer(MODEL_NAME, device="cpu")
+        model = SentenceTransformer(
+            MODEL_NAME,
+            revision=MODEL_REVISION,
+            device="cpu",
+            trust_remote_code=False,  # never run code that comes with a downloaded model
+        )
     except Exception as exc:  # network errors, a broken cache, ...
         raise RagUnavailableError(
             f"Could not load the embedding model {MODEL_NAME}. The first use downloads it "
