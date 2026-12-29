@@ -262,6 +262,17 @@ def test_quiet_fault_f4_has_no_critical_or_major_alarms(db, answer_key):
     assert severities <= {"minor", "warning"}
 
 
+def test_answer_key_and_evaluation_readme_carry_the_canary(answer_key):
+    assert "canary GUID" in answer_key["canary"]
+    readme = (REPO_ROOT / "evaluation" / "README.md").read_text("utf-8")
+    assert answer_key["canary"].split("canary GUID ")[1] in readme
+
+
+def test_canary_is_not_in_the_database(db, answer_key):
+    guid = answer_key["canary"].split("canary GUID ")[1]
+    assert not any(guid in text for text in all_text_values(db))
+
+
 def test_committed_answer_key_is_up_to_date(answer_key):
     """evaluation/answer_key.json in the repo must match what the seed script produces."""
     committed = json.loads((REPO_ROOT / "evaluation" / "answer_key.json").read_text("utf-8"))
