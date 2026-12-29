@@ -286,6 +286,7 @@ Keeping the answers hidden:
 ### Phase 4: Publishable version
 - Dockerfile (python slim image, builds the DB at image build time, runs as non-root).
 - GitHub Actions: ruff + pytest on Python 3.11 and 3.13, then a Docker build that runs the tests inside the image.
+- Raise the open checklist items for this phase (type checker, coverage, pre-commit), see section 9.
 - README sections:
   - the problem
   - architecture diagram in Mermaid
@@ -310,6 +311,8 @@ Keeping the answers hidden:
 - `draft_incident_report`: returns a draft only, and never sends or saves anything.
 - 15 evaluation questions with expected answers, a scoring rubric and a results table
   filled in only from real runs.
+- Evaluation hygiene (section 9): during runs the agent uses only the MCP tools and has
+  no file access to this repo.
 
 ---
 
@@ -335,9 +338,38 @@ Keeping the answers hidden:
 
 ---
 
-## 9. Open questions
-1. **Docker:** will you install Docker Desktop for local testing, or should GitHub Actions build the image and run the tests in it?
-2. **Package manager:** `uv` (used by the SDK docs, recommended) or `pip` + `venv`? The README can show both.
-3. **Database file:** gitignore it and generate it with one command (recommended), or commit it?
-4. **License:** MIT?
-5. Any changes to the faults, the topology, or the tool return shapes?
+## 9. Best-practice checklist
+
+A review after Phase 1 compared this project with common industry practice.
+Fixed items are listed so the history is clear. Open items are tied to the phase
+where they will be raised again.
+
+### Done (after Phase 1)
+- [x] Pin the local Python version (`.python-version` = 3.12).
+- [x] Make seeded data identical on every Python version (`StableRandom` uses only
+      `random()`, which Python guarantees). A fingerprint test pins the data, and it
+      passed on 3.11, 3.12 and 3.13.
+- [x] Add a canary string and usage rules to the evaluation answer key
+      (`evaluation/README.md`).
+
+### Open: raise these at the named phase
+| Item | Phase | Why |
+|---|---|---|
+| Type checker (`mypy` or `pyright`) in CI | 4 | Catches wrong types before runtime; common in professional Python projects |
+| Test coverage report (`pytest-cov`), optional README badge | 4 | Shows which code the tests don't reach |
+| Pre-commit hooks for ruff (optional) | 4 | Catches lint and format problems before each commit instead of in CI |
+| Evaluation hygiene: the agent reaches data only through MCP tools, never by reading repo files | 6 | Otherwise it can read `answer_key.json` and the results mean nothing |
+
+### Simplified on purpose (no action planned)
+- Hand-written schema instead of migrations: the database is rebuilt from scratch, never changed in place.
+- Committing straight to `main`: solo project. Teams would use branches and pull requests.
+- Simplified syslog lines instead of full RFC 5424 format: fine for simulated data.
+
+---
+
+## 10. Questions (resolved 2026-12-29)
+1. Docker: GitHub Actions builds the image and runs the tests in it.
+2. Package manager: uv.
+3. Database file: gitignored, built with one command.
+4. License: MIT.
+5. Faults, topology, tool shapes: approved as planned.
