@@ -10,7 +10,6 @@ one generator with a fixed seed and all times are based on a fixed "now".
 
 import argparse
 import json
-import random
 import sqlite3
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from network_incident_mcp.background import background_alarms, background_logs
 from network_incident_mcp.config import RANDOM_SEED, SIMULATED_NOW, get_db_path, to_iso
 from network_incident_mcp.faults import plant_all
 from network_incident_mcp.past_incidents import past_incidents
+from network_incident_mcp.stable_random import StableRandom
 from network_incident_mcp.topology import build_topology
 
 # The answer key lives outside the package. The MCP server never reads it.
@@ -102,7 +102,7 @@ def build_database(db_path: Path, answer_key_path: Path | None = None) -> dict:
 
     If answer_key_path is given, the answer key is also written there as JSON.
     """
-    rng = random.Random(RANDOM_SEED)
+    rng = StableRandom(RANDOM_SEED)
 
     # 1. Healthy network, then break it.
     sites, devices, links = build_topology()

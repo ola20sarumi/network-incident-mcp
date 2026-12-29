@@ -8,11 +8,11 @@ Each incident comes from one of 12 templates, filled in with a device chosen by
 the seeded random number generator.
 """
 
-import random
 from datetime import UTC, datetime, timedelta
 
 from network_incident_mcp.config import to_iso
 from network_incident_mcp.models import Device, Incident, Site
+from network_incident_mcp.stable_random import StableRandom
 
 INCIDENT_COUNT = 30
 HISTORY_START = datetime(2025, 1, 1, tzinfo=UTC)
@@ -130,7 +130,7 @@ TEMPLATES = [
 ]
 
 
-def past_incidents(rng: random.Random, devices: list[Device], sites: list[Site]) -> list[Incident]:
+def past_incidents(rng: StableRandom, devices: list[Device], sites: list[Site]) -> list[Incident]:
     site_names = {s.site_id: s.name for s in sites}
 
     incidents = []

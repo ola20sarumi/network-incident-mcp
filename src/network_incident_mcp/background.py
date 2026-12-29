@@ -6,11 +6,11 @@ generated from templates with a seeded random number generator, so it is the
 same on every run.
 """
 
-import random
 from datetime import datetime, timedelta
 
 from network_incident_mcp.config import SIMULATED_NOW, to_iso
 from network_incident_mcp.models import Alarm, Device, LogLine
+from network_incident_mcp.stable_random import StableRandom
 
 BACKGROUND_ALARM_COUNT = 25  # random, all cleared
 BACKGROUND_LOG_COUNT = 300
@@ -70,12 +70,12 @@ LOG_TEMPLATES = [
 ]
 
 
-def _random_time(rng: random.Random, start: datetime, end: datetime) -> datetime:
+def _random_time(rng: StableRandom, start: datetime, end: datetime) -> datetime:
     seconds = rng.randint(0, int((end - start).total_seconds()))
     return start + timedelta(seconds=seconds)
 
 
-def _fill(rng: random.Random, template: str) -> str:
+def _fill(rng: StableRandom, template: str) -> str:
     """Fill a template's placeholders with random but plausible numbers.
 
     Every value is drawn each time, even if the template does not use it. That keeps
@@ -95,7 +95,7 @@ def _fill(rng: random.Random, template: str) -> str:
     )
 
 
-def background_alarms(rng: random.Random, devices: list[Device]) -> list[Alarm]:
+def background_alarms(rng: StableRandom, devices: list[Device]) -> list[Alarm]:
     """Old, already-cleared alarms from the two weeks before the faults."""
     start = SIMULATED_NOW - timedelta(days=14)
     end = SIMULATED_NOW - timedelta(days=1)
@@ -127,7 +127,7 @@ def _is_alive(device: Device, timestamp: str) -> bool:
     return device.status != "down" or timestamp < device.last_seen
 
 
-def background_logs(rng: random.Random, devices: list[Device]) -> list[LogLine]:
+def background_logs(rng: StableRandom, devices: list[Device]) -> list[LogLine]:
     """Routine log lines from the 3 days before the simulated "now"."""
     start = SIMULATED_NOW - timedelta(days=3)
     end = SIMULATED_NOW - timedelta(minutes=1)

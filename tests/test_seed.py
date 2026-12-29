@@ -1,5 +1,6 @@
 """Phase 1: the simulated database is complete, consistent and safe to publish."""
 
+import hashlib
 import ipaddress
 import json
 import re
@@ -60,6 +61,43 @@ def test_seed_is_deterministic(tmp_path):
 
     assert dump(tmp_path / "a.db") == dump(tmp_path / "b.db")
     assert key_a == key_b
+
+
+def data_fingerprint(conn: sqlite3.Connection) -> str:
+    """A SHA-256 hash of every row in every table, in a fixed order."""
+    digest = hashlib.sha256()
+    for table in sorted(EXPECTED_TABLES):  # fixed names, not user input
+        rows = conn.execute(f"SELECT * FROM {table} ORDER BY 1, 2").fetchall()
+        digest.update(json.dumps([table, [list(row) for row in rows]]).encode("utf-8"))
+    return digest.hexdigest()
+
+
+# If you change the simulated data on purpose, run the tests, copy the new
+# fingerprint from the failure message and paste it here.
+EXPECTED_FINGERPRINT = "af35cd9b939c90db7bf06749d88c5692cff50abb0934fda7e1c2bfbf1c223fbf"
+
+
+def test_data_is_identical_on_every_python_version(db):
+    """CI runs this on several Python versions; the hash must be the same everywhere."""
+    fingerprint = data_fingerprint(db)
+    assert fingerprint == EXPECTED_FINGERPRINT, f"new fingerprint: {fingerprint}"
+
+
+def test_background_alarms_happen_before_the_fault_day(db, answer_key):
+    """Alarm IDs follow time order. Because all background alarms come before the
+    faults, the fault alarm IDs never change when the background data changes."""
+    fault_alarm_ids = [a for f in answer_key["faults"] for a in f["alarm_ids"]]
+    fault_alarm_ids += [a for d in answer_key["distractors"] for a in d["alarm_ids"]]
+    placeholders = ",".join("?" for _ in fault_alarm_ids)
+    latest_background = db.execute(
+        f"SELECT MAX(raised_at) FROM alarms WHERE alarm_id NOT IN ({placeholders})",
+        fault_alarm_ids,
+    ).fetchone()[0]
+    earliest_fault = db.execute(
+        f"SELECT MIN(raised_at) FROM alarms WHERE alarm_id IN ({placeholders})",
+        fault_alarm_ids,
+    ).fetchone()[0]
+    assert latest_background < earliest_fault
 
 
 def test_seed_replaces_an_existing_database(tmp_path):
