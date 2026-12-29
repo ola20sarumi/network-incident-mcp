@@ -28,3 +28,6 @@ Thumbs.db
 .coverage
 htmlcov/
 coverage.xml
+
+# Created by the vulnerability scan in CI
+requirements-audit.txt

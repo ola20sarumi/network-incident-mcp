@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Also every Monday, so newly published vulnerabilities are found even when the
+  # code hasn't changed.
+  schedule:
+    - cron: "0 6 * * 1"
 
 # The workflow only needs to read the code.
 permissions:
@@ -71,6 +75,39 @@ jobs:
       # Runs every test, including the real model. Fails if coverage drops below
       # fail_under in pyproject.toml.
       - run: uv run pytest --cov --cov-report=term-missing
+
+  audit:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: Export the exact locked versions, including the rag extra
+        run: uv export --frozen --all-extras --format requirements-txt --no-emit-project -o requirements-audit.txt
+      # Fails on any known vulnerability, except the ones listed below. Each was
+      # assessed on 2026-12-29: no fixed version exists yet, and the vulnerable code
+      # is not reachable in this project. Remove a line as soon as a fix is released
+      # (Dependabot proposes the upgrade).
+      #   chromadb 1.5.9 - PYSEC-2026-311, -3813, -3814, -3815: flaws in ChromaDB's HTTP
+      #     server, its auth providers and trust_remote_code model loading. This project
+      #     only uses the in-process client with its own embeddings; no server runs.
+      #   orjson 3.13.0 (used only inside chromadb) - PYSEC-2026-4403 to -4406: memory
+      #     bugs when serialising some lists or decoding attacker-crafted JSON. Only
+      #     our own local data reaches ChromaDB; agent text is never passed to it.
+      - name: Scan with pip-audit
+        run: >
+          uvx pip-audit@2.10.1 --disable-pip --require-hashes -r requirements-audit.txt
+          --progress-spinner off
+          --ignore-vuln PYSEC-2026-311
+          --ignore-vuln PYSEC-2026-3813
+          --ignore-vuln PYSEC-2026-3814
+          --ignore-vuln PYSEC-2026-3815
+          --ignore-vuln PYSEC-2026-4403
+          --ignore-vuln PYSEC-2026-4404
+          --ignore-vuln PYSEC-2026-4405
+          --ignore-vuln PYSEC-2026-4406
 
   docker:
     name: Docker image
