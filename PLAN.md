@@ -369,6 +369,16 @@ where they will be raised again.
 - [x] Test coverage: `pytest-cov` with branch coverage, CI fails below 95%
       (measured at 99%).
 
+### Done (after Phase 5)
+- [x] Pin the embedding model to an exact Hugging Face commit (`MODEL_REVISION`), with
+      `trust_remote_code=False`. The CI cache key includes the revision.
+- [x] Dependabot for uv dependencies and GitHub Actions (weekly, grouped, 7-day cooldown).
+- [x] Vulnerability scan with `pip-audit` on every push and weekly. The first scan found
+      8 advisories in chromadb 1.5.9 and orjson 3.13.0 with no fix yet. All were assessed
+      as not reachable here and are ignored with written reasons in `ci.yml`.
+      **Remove each ignore as soon as a fixed version is released.**
+- [x] `slow` marker for real-model tests (`pytest -m "not slow"`), with `--strict-markers`.
+
 ### Skipped by choice
 - Pre-commit hooks, because CI already runs ruff and mypy on every push.
 
@@ -376,6 +386,7 @@ where they will be raised again.
 | Item | Phase | Why |
 |---|---|---|
 | Evaluation hygiene: the agent reaches data only through MCP tools, never by reading repo files | 6 | Otherwise it can read `answer_key.json` and the results mean nothing |
+| Review the pip-audit ignore list (chromadb, orjson) and drop ignores that have a fix | each Dependabot PR | Ignores must not outlive the advisory |
 | Pin the Docker base image by digest (optional) | later | `python:3.12-slim` is a moving tag; a digest makes builds fully repeatable |
 
 ### Simplified on purpose (no action planned)

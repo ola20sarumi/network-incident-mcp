@@ -187,6 +187,12 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 - **RAG is optional.** The libraries are large, so the core server installs without
   them. On Linux, PyTorch comes from its CPU-only index, which avoids GPU libraries
   the project never uses.
+- **The model is pinned.** The embedding model is loaded from one exact Hugging Face
+  commit and never runs code that comes with it, so its files can't change unnoticed.
+- **Dependencies are watched.** Dependabot proposes updates for Python packages and
+  GitHub Actions every week. CI scans the locked dependencies for known vulnerabilities
+  on every push and every Monday. Advisories that have no fix yet and can't be reached
+  in this project are ignored with a written reason in the workflow.
 
 ## Testing and quality
 
@@ -194,21 +200,22 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 uv run pytest           # core tests (similar-incident tests are skipped without the extra)
 uv sync --extra rag
 uv run pytest --cov     # every test, with branch coverage (fails below 95%)
+uv run pytest -m "not slow"   # quick run that skips the tests loading the real model
 uv run ruff check       # lint
 uv run ruff format --check
 uv run mypy             # type check
 ```
 
 Measured locally on Windows 11 with Python 3.12 and the `rag` extra installed,
-**214 tests pass with 99% branch coverage** (98.98%). Without the extra, 194 pass and
+**216 tests pass with 99% branch coverage** (98.98%). Without the extra, 196 pass and
 the 20 similar-incident tests are skipped. The tests cover normal use, empty results,
 invalid input, SQL injection attempts, read-only enforcement, answer-key leakage,
 end-to-end calls through an MCP client (in memory and as a subprocess over stdio), and
 similar-incident search with both a small stand-in and the real embedding model.
 
 CI runs lint and mypy, the core tests on Python 3.11, 3.12 and 3.13, the full suite
-with the real model and coverage, the test suite inside Docker, and a check that the
-Docker image works as an MCP server.
+with the real model and coverage, a dependency vulnerability scan, the test suite
+inside Docker, and a check that the Docker image works as an MCP server.
 
 ## Limitations
 
