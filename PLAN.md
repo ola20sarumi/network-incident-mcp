@@ -10,8 +10,8 @@ Decisions:
   (Docker isn't installed on the dev machine)
 
 A Python MCP server that lets an AI agent investigate network faults using
-**simulated data only**. Everything runs locally: no Azure, no paid services,
-no API keys.
+**simulated data only**. Everything runs locally, with no Azure, no paid
+services and no API keys.
 
 Phases 1–4 make up the first publishable version. Phases 5–6 come after that
 version is published.
@@ -21,7 +21,7 @@ version is published.
 ## 0. MCP SDK version (checked 2026-12-29)
 
 - The latest stable version of the `mcp` package on PyPI is **2.4.1** (Dec 23, 2026). It needs Python >= 3.11.
-- In v2 the high-level server class is **`MCPServer`**:
+- In v2 the high-level server class is **`MCPServer`**, imported with
   `from mcp.server import MCPServer`.
 - The v1 import `from mcp.server.fastmcp import FastMCP` that many tutorials use
   **does not work in v2**.
@@ -262,7 +262,8 @@ Keeping the answers hidden:
 ## 6. Phases
 
 ### Phase 1: Simulated data
-- `scenario.py` and `seed.py`: one command (`python -m network_incident_mcp.seed`) builds the DB.
+- One command (`uv run network-incident-seed`) builds the DB from `topology.py`, `faults.py`,
+  `background.py` and `past_incidents.py`.
 - Tests:
   - two runs produce identical data (compared with `iterdump()`)
   - row counts are right
@@ -271,7 +272,7 @@ Keeping the answers hidden:
   - each fault's evidence is in the DB
 
 ### Phase 2: MCP server
-- Read the v2 docs first: tool errors, stdio, client, testing helper.
+- Read the v2 docs first, covering tool errors, stdio, the client and the testing helper.
 - `validation.py`, `queries.py`, `server.py` with the 3 tools.
 
 ### Phase 3: Tests
@@ -317,7 +318,7 @@ Keeping the answers hidden:
 ---
 
 ## 7. Way of working
-- One phase at a time. After each phase: run the tests, show the real output, explain the key
+- One phase at a time. After each phase, run the tests, show the real output, explain the key
   decisions, then stop and wait for "continue".
 - `git init` at the start of Phase 1, then small commits with clear messages.
   No Co-Authored-By lines. No pushing.
@@ -356,10 +357,10 @@ where they will be raised again.
 - [x] Type checker: `mypy` in CI (application code must be fully typed). It found 8
       unclear types on first run; all fixed.
 - [x] Test coverage: `pytest-cov` with branch coverage, CI fails below 95%
-      (measured: 99%).
+      (measured at 99%).
 
 ### Skipped by choice
-- Pre-commit hooks: CI already runs ruff and mypy on every push.
+- Pre-commit hooks, because CI already runs ruff and mypy on every push.
 
 ### Open: raise these at the named phase
 | Item | Phase | Why |
@@ -368,9 +369,9 @@ where they will be raised again.
 | Pin the Docker base image by digest (optional) | later | `python:3.12-slim` is a moving tag; a digest makes builds fully repeatable |
 
 ### Simplified on purpose (no action planned)
-- Hand-written schema instead of migrations: the database is rebuilt from scratch, never changed in place.
-- Committing straight to `main`: solo project. Teams would use branches and pull requests.
-- Simplified syslog lines instead of full RFC 5424 format: fine for simulated data.
+- Hand-written schema instead of migrations, because the database is rebuilt from scratch and never changed in place.
+- Committing straight to `main`, which is fine for a solo project. Teams would use branches and pull requests.
+- Simplified syslog lines instead of full RFC 5424 format, which is fine for simulated data.
 
 ---
 

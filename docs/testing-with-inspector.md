@@ -1,7 +1,7 @@
 # Checking the server with MCP Inspector
 
 [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is the official
-tool for trying an MCP server by hand: it connects to the server, lists its tools
+tool for trying an MCP server by hand. It connects to the server, lists its tools
 and lets you call them with your own arguments.
 
 Tested with MCP Inspector 2.21.0, Node.js 22 and `mcp` 2.4.1 on Windows 11.
@@ -19,13 +19,13 @@ uv run network-incident-seed
 
 ## 2. Start the Inspector web UI
 
-From the repository root:
+Run this from the repository root.
 
 ```
 uv run mcp dev src/network_incident_mcp/server.py
 ```
 
-The first run downloads the Inspector through `npx`. It then prints something like:
+The first run downloads the Inspector through `npx`. It then prints something like this.
 
 ```
 MCP Inspector Web is up and running at:
@@ -47,14 +47,14 @@ these calls. The exact layout of the UI can differ between Inspector versions.
 | `search_logs` | `query` = `mtu` | 7 lines, the first on `rtr-hq-02` at 01:14:40 |
 | `search_logs` | `query` = `no such text` | an empty list, not an error |
 | `get_device_status` | `device_id` = `sw-hq-dist-1` | an error with "Did you mean: 'sw-hq-dist-01'" |
-| `list_alarms` | `limit` = `0` | an error: limit must be at least 1 |
-| `search_logs` | `query` = `x'; DROP TABLE logs;--` | an empty list: the text is searched, never run as SQL |
+| `list_alarms` | `limit` = `0` | an error saying limit must be at least 1 |
+| `search_logs` | `query` = `x'; DROP TABLE logs;--` | an empty list, because the text is searched and never run as SQL |
 
 Check also that every tool shows the read-only hint (`readOnlyHint: true`).
 
 ## 4. Without a browser: Inspector CLI mode
 
-The same checks can be scripted. These commands were run while writing this guide:
+The same checks can be scripted. These commands were run while writing this guide.
 
 ```
 npx @modelcontextprotocol/inspector --cli uv run network-incident-mcp --method tools/list

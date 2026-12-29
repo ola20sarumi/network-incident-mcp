@@ -3,21 +3,21 @@
 [![CI](https://github.com/ola20sarumi/network-incident-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/ola20sarumi/network-incident-mcp/actions/workflows/ci.yml)
 
 An [MCP](https://modelcontextprotocol.io/) server that lets an AI agent investigate
-network faults: list alarms, inspect devices and the links between them, and
-search device logs.
+network faults. The agent can list alarms, inspect devices and the links between
+them, and search device logs.
 
 > **All data is simulated.** Every device, site, alarm, log line and incident is
 > invented. IP addresses come only from the ranges reserved for documentation
 > (RFC 5737) and hostnames use the reserved `.example` domain (RFC 2606). Nothing
 > here describes a real network or company.
 
-<!-- Demo GIF placeholder: record an agent investigating fault F1 and save it as docs/demo.gif -->
+<!-- Demo GIF placeholder. Record an agent investigating fault F1 and save it as docs/demo.gif -->
 *Demo GIF coming soon.*
 
 ## The problem
 
-When a network fails, engineers face a flood of alarms. Many are only symptoms:
-when one switch dies, every device behind it also raises alarms. Finding the real
+When a network fails, engineers face a flood of alarms. Many are only symptoms.
+When one switch dies, every device behind it also raises alarms. Finding the real
 cause means following the topology upstream and confirming the cause in the logs.
 
 This project gives an AI agent safe, read-only tools to do that investigation on a
@@ -58,7 +58,7 @@ uv run network-incident-seed      # builds data/network.db
 uv run pytest                     # optional: run the tests
 ```
 
-The seed command prints:
+The seed command ends by printing this line.
 
 ```
 4 sites, 20 devices, 20 links, 50 alarms, 368 logs, 30 incidents
@@ -88,8 +88,8 @@ claude mcp add network-incident -- uv --directory /path/to/network-incident-mcp 
 
 ### Claude Desktop
 
-Add this to `claude_desktop_config.json` (Settings → Developer → Edit Config),
-then restart Claude Desktop:
+Add the following to `claude_desktop_config.json` (Settings → Developer → Edit Config),
+then restart Claude Desktop.
 
 ```json
 {
@@ -162,7 +162,7 @@ uv run ruff format --check
 uv run mypy             # type check
 ```
 
-Measured locally on Windows 11 with Python 3.12: **181 tests pass, 99% branch coverage.**
+Measured locally on Windows 11 with Python 3.12, **181 tests pass with 99% branch coverage.**
 The tests cover normal use, empty results, invalid input, SQL injection attempts,
 read-only enforcement, answer-key leakage, and end-to-end calls through an MCP client
 (in memory and as a subprocess over stdio).
@@ -187,9 +187,10 @@ inside Docker, and checks that the Docker image works as an MCP server.
 
 ## Project status
 
-Phases 1–4 of the [plan](PLAN.md) are complete: simulated data, MCP server, tests
-and this publishable version. Next: finding similar past incidents with local
-embeddings (RAG), a draft incident report tool, and an evaluation with 15 questions.
+Phases 1–4 of the [plan](PLAN.md) are complete. They cover the simulated data, the
+MCP server, the tests and this publishable version. Next come finding similar past
+incidents with local embeddings (RAG), a draft incident report tool, and an
+evaluation with 15 questions.
 
 ## Built with
 
