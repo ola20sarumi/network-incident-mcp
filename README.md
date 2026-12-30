@@ -162,6 +162,32 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 - "Draft an incident report for this morning's outage at Harbor HQ."
 - "Have we seen anything like the Summit latency problem before, and how was it fixed?"
 
+## Evaluation
+
+Claude Opus 5.6 answered 15 questions using only this server's tools, and scored
+**87 of 90 points**. Each question ran once, on 2026-12-30.
+
+| Questions | Score |
+|---|---|
+| 8 on the four planted faults | 45 of 48 |
+| 3 simple lookups | 18 of 18 |
+| 2 distractors that look like causes but aren't | 12 of 12 |
+| 2 that the data can't answer | 12 of 12 |
+
+Claude suggested the scores and the project owner confirmed them. Because the same model
+was tested, read the score with that in mind. The [results](evaluation/results.md)
+explain every lost point and a weakness found in one question. The
+[questions](evaluation/questions.json), [rubric](evaluation/rubric.md) and
+[full transcripts](evaluation/results/claude-opus-5-6) are included.
+
+Every question ran in a new session in an empty folder, without file, shell or web tools.
+To repeat the runs with another model, you need the Claude Code CLI and the optional
+extra. The runs use your own Claude plan or API credit.
+
+```
+uv run --extra rag python scripts/run_evaluation.py --model <model-name>
+```
+
 ## Design decisions
 
 - **The database layer doesn't import MCP.** `queries.py` is plain Python and SQL;
@@ -216,11 +242,11 @@ uv run mypy             # type check
 ```
 
 Measured locally on Windows 11 with Python 3.12 and the `rag` extra installed,
-**251 tests pass with 99% branch coverage** (99.13%). Without the extra, 231 pass and
+**261 tests pass with 99% branch coverage** (99.13%). Without the extra, 241 pass and
 the 20 similar-incident tests are skipped. The tests cover normal use, empty results,
 invalid input, SQL injection attempts, read-only enforcement, answer-key leakage,
 end-to-end calls through an MCP client (in memory and as a subprocess over stdio),
-draft reports, the evaluation questions, and
+draft reports, the evaluation questions and runner, and
 similar-incident search with both a small stand-in and the real embedding model.
 
 CI runs lint and mypy, the core tests on Python 3.11, 3.12 and 3.13, the full suite
@@ -243,19 +269,16 @@ inside Docker, and a check that the Docker image works as an MCP server.
   probabilities, and there is no fixed score that means "a match".
 - **A slow first search.** The first call loads the model, which took about 15 seconds
   locally. Later calls are fast.
-- **No measured agent accuracy yet.** How well an agent finds the root causes hasn't
-  been evaluated. The [questions](evaluation/questions.json) and
-  [scoring rubric](evaluation/rubric.md) are ready. Results will be
-  added only from real runs.
+- **A small evaluation.** Each of the 15 questions was run once, with one model. The
+  score shows how those runs went and isn't a general measure of accuracy.
 - **Reports check that evidence exists, not what it proves.** A draft can cite real log
   lines and still draw the wrong conclusion, so a person must review it.
 
 ## Project status
 
-Phases 1–5 of the [plan](PLAN.md) are complete. They cover the simulated data, the
-MCP server, the tests, the publishable version and similar-incident search with local
-embeddings (RAG). Phase 6 is in progress. The draft incident report tool and the 15
-evaluation questions are done, and the evaluation runs come next.
+All six phases of the [plan](PLAN.md) are complete. They cover the simulated data, the
+MCP server, the tests, the publishable version, similar-incident search with local
+embeddings (RAG), and the draft report tool with the evaluation.
 
 ## Built with
 

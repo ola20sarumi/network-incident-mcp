@@ -93,7 +93,12 @@ network-incident-mcp/
 ├── evaluation/
 │   ├── answer_key.json         # for evaluation only, never exposed by tools
 │   ├── questions.json          # 15 questions with expected answers
-│   └── rubric.md               # how answers are scored
+│   ├── rubric.md               # how answers are scored
+│   ├── results.md              # scores and reasons
+│   └── results/                # transcripts of the runs
+├── scripts/
+│   ├── docker_smoke_test.py    # checks the Docker image over stdio
+│   └── run_evaluation.py       # runs the evaluation questions
 └── tests/
     ├── conftest.py             # builds a fresh DB in a temp folder
     ├── test_seed.py
@@ -321,7 +326,7 @@ Keeping the answers hidden:
 - Only title and symptoms are embedded (not the root cause), the index is built in memory
   on first use, and ChromaDB telemetry is off.
 
-### Phase 6: Report and evaluation - in progress
+### Phase 6: Report and evaluation - done 2026-12-30
 - `draft_incident_report`: returns a draft only, and never sends or saves anything.
 - 15 evaluation questions with expected answers, a scoring rubric and a results table
   filled in only from real runs.
@@ -336,9 +341,12 @@ Keeping the answers hidden:
      invented facts. A person checks the scores.
 - Status
   - [x] `draft_incident_report` tool and tests
-  - [x] Questions and rubric, to be reviewed before any run
-  - [ ] One trial run to check the setup
-  - [ ] All 15 runs, scoring and results table
+  - [x] Questions and rubric, approved before any run
+  - [x] One trial run to check the setup (not scored)
+  - [x] All 15 runs with Claude Opus 5.6, all valid, scored 87 of 90
+        (`evaluation/results.md`)
+- Lesson learned. The expected answer to Q05 was more certain than the simulated data
+  allows. If the questions are ever revised, fix this first.
 
 ---
 
@@ -394,13 +402,17 @@ where they will be raised again.
       **Remove each ignore as soon as a fixed version is released.**
 - [x] `slow` marker for real-model tests (`pytest -m "not slow"`), with `--strict-markers`.
 
+### Done (Phase 6)
+- [x] Evaluation hygiene: the agent reaches data only through the MCP tools.
+      `scripts/run_evaluation.py` runs each question in an isolated session and voids
+      any run where another tool was available or used.
+
 ### Skipped by choice
 - Pre-commit hooks, because CI already runs ruff and mypy on every push.
 
 ### Open: raise these at the named phase
 | Item | Phase | Why |
 |---|---|---|
-| Evaluation hygiene: the agent reaches data only through MCP tools, never by reading repo files | 6 | Otherwise it can read `answer_key.json` and the results mean nothing |
 | Review the pip-audit ignore list (chromadb, orjson) and drop ignores that have a fix | each Dependabot PR | Ignores must not outlive the advisory |
 | Pin the Docker base image by digest (optional) | later | `python:3.12-slim` is a moving tag; a digest makes builds fully repeatable |
 
