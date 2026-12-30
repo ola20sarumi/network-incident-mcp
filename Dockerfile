@@ -38,6 +38,7 @@ FROM base AS test
 RUN uv sync --locked
 COPY tests ./tests
 COPY evaluation ./evaluation
+COPY scripts ./scripts
 CMD ["pytest", "-q"]
 
 # ---------------------------------------------------------------------------

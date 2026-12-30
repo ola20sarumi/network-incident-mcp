@@ -71,6 +71,7 @@ disallow_untyped_defs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]  # lets tests import scripts/run_evaluation.py
 # --strict-markers: a mistyped marker name is an error instead of being ignored.
 addopts = ["--strict-markers"]
 markers = [
