@@ -28,7 +28,14 @@ ANSWER_MODULES = {
 
 
 def test_server_side_code_never_mentions_the_answer_key():
-    for name in ["server.py", "queries.py", "similar.py", "validation.py", "config.py"]:
+    for name in [
+        "server.py",
+        "queries.py",
+        "report.py",
+        "similar.py",
+        "validation.py",
+        "config.py",
+    ]:
         source = (PACKAGE / name).read_text("utf-8").lower()
         # ("faults" itself is a normal word here; importing the faults module is
         # checked by the next test instead.)
@@ -65,6 +72,19 @@ async def test_no_tool_output_contains_answers(server_db, db, answer_key):
             logs = await client.call_tool("search_logs", {"device_id": device_id, "limit": 200})
             assert not logs.structured_content["truncated"]  # we really saw every line
             outputs += [status.structured_content, logs.structured_content]
+
+        # A report citing every alarm at once shows everything reports can add.
+        report = await client.call_tool(
+            "draft_incident_report",
+            {
+                "title": "T",
+                "summary": "S",
+                "suspected_cause": "C",
+                "alarm_ids": [row[0] for row in db.execute("SELECT alarm_id FROM alarms")],
+            },
+        )
+        assert report.is_error is False
+        outputs.append(report.structured_content)
 
     everything = json.dumps(outputs)
     assert answer_key["canary"].split("canary GUID ")[1] not in everything

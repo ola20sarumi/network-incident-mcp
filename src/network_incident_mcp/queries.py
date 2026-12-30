@@ -11,6 +11,7 @@ This module does not import MCP. server.py wraps these functions as MCP tools.
 
 import difflib
 import sqlite3
+from collections.abc import Sequence
 from pathlib import Path
 
 # typing_extensions, not typing: on Python 3.11 Pydantic (which the MCP SDK uses to
@@ -24,8 +25,10 @@ from network_incident_mcp.validation import (
     LOGS_MAX_LIMIT,
     NotFoundError,
     ValidationError,
+    validate_alarm_ids,
     validate_identifier,
     validate_limit,
+    validate_log_ids,
     validate_query,
     validate_severity,
     validate_time_range,
@@ -95,6 +98,14 @@ class DeviceStatus(TypedDict):
     active_alarms: list[ActiveAlarm]
 
 
+class DeviceSummary(TypedDict):
+    device_id: str
+    device_type: str
+    site_id: str
+    site_name: str
+    status: str
+
+
 class LogRow(TypedDict):
     log_id: int
     device_id: str
@@ -157,6 +168,36 @@ def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+def _alarm_row(row: sqlite3.Row) -> AlarmRow:
+    return {
+        "alarm_id": row["alarm_id"],
+        "device_id": row["device_id"],
+        "site_id": row["site_id"],
+        "severity": row["severity"],
+        "alarm_type": row["alarm_type"],
+        "message": row["message"],
+        "raised_at": row["raised_at"],
+        "cleared_at": row["cleared_at"],
+        "active": row["cleared_at"] is None,
+    }
+
+
+def _log_row(row: sqlite3.Row) -> LogRow:
+    return {
+        "log_id": row["log_id"],
+        "device_id": row["device_id"],
+        "timestamp": row["timestamp"],
+        "level": row["level"],
+        "facility": row["facility"],
+        "message": row["message"],
+    }
+
+
+def _placeholders(values: Sequence[object]) -> str:
+    """One "?" per value, for "IN (?, ?, ?)". The values themselves stay parameters."""
+    return ", ".join("?" for _ in values)
+
+
 # --- Queries ---------------------------------------------------------------------
 
 
@@ -199,20 +240,7 @@ def list_alarms(
         [*params, limit],
     ).fetchall()
 
-    alarms: list[AlarmRow] = [
-        {
-            "alarm_id": r["alarm_id"],
-            "device_id": r["device_id"],
-            "site_id": r["site_id"],
-            "severity": r["severity"],
-            "alarm_type": r["alarm_type"],
-            "message": r["message"],
-            "raised_at": r["raised_at"],
-            "cleared_at": r["cleared_at"],
-            "active": r["cleared_at"] is None,
-        }
-        for r in rows
-    ]
+    alarms = [_alarm_row(r) for r in rows]
     return {
         "count": len(alarms),
         "total_matching": total,
@@ -333,20 +361,66 @@ def search_logs(
         [*params, limit],
     ).fetchall()
 
-    logs: list[LogRow] = [
-        {
-            "log_id": r["log_id"],
-            "device_id": r["device_id"],
-            "timestamp": r["timestamp"],
-            "level": r["level"],
-            "facility": r["facility"],
-            "message": r["message"],
-        }
-        for r in rows
-    ]
+    logs = [_log_row(r) for r in rows]
     return {
         "count": len(logs),
         "total_matching": total,
         "truncated": total > len(logs),
         "logs": logs,
     }
+
+
+def get_alarms_by_id(conn: sqlite3.Connection, alarm_ids: list[str]) -> list[AlarmRow]:
+    """The alarms with these IDs, oldest first. Any unknown ID is an error."""
+    alarm_ids = validate_alarm_ids(alarm_ids)
+    rows = conn.execute(
+        "SELECT a.alarm_id, a.device_id, d.site_id, a.severity, a.alarm_type, a.message,"
+        " a.raised_at, a.cleared_at"
+        " FROM alarms AS a JOIN devices AS d ON d.device_id = a.device_id"
+        f" WHERE a.alarm_id IN ({_placeholders(alarm_ids)}) ORDER BY a.raised_at, a.alarm_id",
+        alarm_ids,
+    ).fetchall()
+    found = {r["alarm_id"] for r in rows}
+    missing = [alarm_id for alarm_id in alarm_ids if alarm_id not in found]
+    if missing:
+        raise NotFoundError(
+            f"Alarm IDs not found: {', '.join(missing)}. Use alarm_id values from list_alarms."
+        )
+    return [_alarm_row(r) for r in rows]
+
+
+def get_logs_by_id(conn: sqlite3.Connection, log_ids: list[int]) -> list[LogRow]:
+    """The log lines with these IDs, oldest first. Any unknown ID is an error."""
+    log_ids = validate_log_ids(log_ids)
+    rows = conn.execute(
+        "SELECT log_id, device_id, timestamp, level, facility, message FROM logs"
+        f" WHERE log_id IN ({_placeholders(log_ids)}) ORDER BY timestamp, log_id",
+        log_ids,
+    ).fetchall()
+    found = {r["log_id"] for r in rows}
+    missing = [str(log_id) for log_id in log_ids if log_id not in found]
+    if missing:
+        raise NotFoundError(
+            f"Log IDs not found: {', '.join(missing)}. Use log_id values from search_logs."
+        )
+    return [_log_row(r) for r in rows]
+
+
+def get_devices_by_id(conn: sqlite3.Connection, device_ids: list[str]) -> list[DeviceSummary]:
+    """Short details for devices already known to exist, sorted by ID."""
+    rows = conn.execute(
+        "SELECT d.device_id, d.device_type, d.site_id, s.name AS site_name, d.status"
+        " FROM devices AS d JOIN sites AS s ON s.site_id = d.site_id"
+        f" WHERE d.device_id IN ({_placeholders(device_ids)}) ORDER BY d.device_id",
+        device_ids,
+    ).fetchall()
+    return [
+        {
+            "device_id": r["device_id"],
+            "device_type": r["device_type"],
+            "site_id": r["site_id"],
+            "site_name": r["site_name"],
+            "status": r["status"],
+        }
+        for r in rows
+    ]

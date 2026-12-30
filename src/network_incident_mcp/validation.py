@@ -20,8 +20,18 @@ LOGS_MAX_LIMIT = 200
 
 QUERY_MAX_LENGTH = 200
 
+# Incident reports: long enough for a clear draft, short enough to stay readable.
+REPORT_TITLE_MAX_LENGTH = 150
+REPORT_TEXT_MAX_LENGTH = 2000
+REPORT_MAX_EVIDENCE = 50  # alarms, and separately log lines
+
 # Device and site IDs are lowercase letters, digits and hyphens, e.g. "sw-hq-dist-01".
 IDENTIFIER_PATTERN = re.compile(r"^[a-z0-9-]{1,64}$")
+
+ALARM_ID_PATTERN = re.compile(r"ALM-[0-9]{4}")
+
+# The largest whole number SQLite can store.
+SQLITE_MAX_INTEGER = 2**63 - 1
 
 
 class ValidationError(ValueError):
@@ -29,7 +39,7 @@ class ValidationError(ValueError):
 
 
 class NotFoundError(ValidationError):
-    """The input was well formed, but no such device or site exists."""
+    """The input was well formed, but no such record exists."""
 
 
 def validate_identifier(value: str, kind: str) -> str:
@@ -98,3 +108,48 @@ def validate_query(value: str | None) -> str | None:
     if len(cleaned) > QUERY_MAX_LENGTH:
         raise ValidationError(f"query must be at most {QUERY_MAX_LENGTH} characters.")
     return cleaned
+
+
+def validate_text(value: str, name: str, maximum: int) -> str:
+    """Check free text written by the agent, such as a report summary."""
+    if not isinstance(value, str):
+        raise ValidationError(f"{name} must be a string.")
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValidationError(f"{name} must not be empty.")
+    if len(cleaned) > maximum:
+        raise ValidationError(f"{name} must be at most {maximum} characters.")
+    return cleaned
+
+
+def validate_alarm_ids(values: list[str]) -> list[str]:
+    """Check alarm IDs and drop repeats. Spaces and lowercase letters are forgiven."""
+    _check_evidence_count(values, "alarm_ids")
+    cleaned = []
+    for value in values:
+        alarm_id = str(value).strip().upper()
+        if not ALARM_ID_PATTERN.fullmatch(alarm_id):
+            raise ValidationError(f"Invalid alarm ID {value!r}. Use IDs like 'ALM-0036'.")
+        cleaned.append(alarm_id)
+    return list(dict.fromkeys(cleaned))  # removes repeats and keeps the order
+
+
+def validate_log_ids(values: list[int]) -> list[int]:
+    """Check log IDs and drop repeats."""
+    _check_evidence_count(values, "log_ids")
+    for value in values:
+        # bool is a subclass of int in Python, so reject it explicitly.
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValidationError(f"Invalid log ID {value!r}. Use whole numbers like 307.")
+        if not 1 <= value <= SQLITE_MAX_INTEGER:
+            raise ValidationError(f"Invalid log ID {value}. Use a log_id from search_logs.")
+    return list(dict.fromkeys(values))
+
+
+def _check_evidence_count(values: object, name: str) -> None:
+    if not isinstance(values, list):
+        raise ValidationError(f"{name} must be a list.")
+    if len(values) > REPORT_MAX_EVIDENCE:
+        raise ValidationError(
+            f"{name} can hold at most {REPORT_MAX_EVIDENCE} IDs. Cite only the key evidence."
+        )

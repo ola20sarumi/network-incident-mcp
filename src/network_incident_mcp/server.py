@@ -21,13 +21,16 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from network_incident_mcp import queries, similar
+from network_incident_mcp import queries, report, similar
 from network_incident_mcp.config import get_db_path
 from network_incident_mcp.validation import (
     ALARMS_DEFAULT_LIMIT,
     ALARMS_MAX_LIMIT,
     LOGS_DEFAULT_LIMIT,
     LOGS_MAX_LIMIT,
+    REPORT_MAX_EVIDENCE,
+    REPORT_TEXT_MAX_LENGTH,
+    REPORT_TITLE_MAX_LENGTH,
     ValidationError,
 )
 
@@ -37,7 +40,8 @@ mcp = MCPServer(
         "Read-only tools for investigating faults in a SIMULATED network (all data is "
         "invented). Start with list_alarms, follow links upstream with get_device_status, "
         "and confirm causes with search_logs. find_similar_incidents shows how similar "
-        "past incidents were caused and fixed. Times are ISO 8601 UTC; the simulated "
+        "past incidents were caused and fixed. draft_incident_report turns your findings "
+        "into a draft report for a person to review. Times are ISO 8601 UTC; the simulated "
         "current time is 2026-03-10T12:00:00Z."
     ),
 )
@@ -188,6 +192,61 @@ def find_similar_incidents(
     loads a local embedding model and can take a few seconds.
     """
     return _run_query(_search_similar, description=description, top_k=top_k)
+
+
+@mcp.tool(title="Draft an incident report", annotations=READ_ONLY)
+def draft_incident_report(
+    title: Annotated[
+        str,
+        Field(description="Short title for the report.", max_length=REPORT_TITLE_MAX_LENGTH),
+    ],
+    summary: Annotated[
+        str,
+        Field(
+            description="What happened and what was affected, in plain words.",
+            max_length=REPORT_TEXT_MAX_LENGTH,
+        ),
+    ],
+    suspected_cause: Annotated[
+        str,
+        Field(
+            description="The most likely cause and how the evidence supports it. "
+            "Say so if the cause is unclear.",
+            max_length=REPORT_TEXT_MAX_LENGTH,
+        ),
+    ],
+    alarm_ids: Annotated[
+        list[str] | None,
+        Field(
+            description="Alarms that support the findings: alarm_id values from "
+            "list_alarms, e.g. ['ALM-0036'].",
+            max_length=REPORT_MAX_EVIDENCE,
+        ),
+    ] = None,
+    log_ids: Annotated[
+        list[int] | None,
+        Field(
+            description="Log lines that support the findings: log_id values from "
+            "search_logs, e.g. [307].",
+            max_length=REPORT_MAX_EVIDENCE,
+        ),
+    ] = None,
+) -> report.IncidentReportDraft:
+    """Turn finished findings into a draft incident report in Markdown.
+
+    Investigate first, then cite the evidence: at least one alarm ID or log ID.
+    Every ID is checked, and the devices and timeline are filled in from the
+    database. The draft is only returned, never saved or sent, and a person must
+    review it.
+    """
+    return _run_query(
+        report.draft_incident_report,
+        title=title,
+        summary=summary,
+        suspected_cause=suspected_cause,
+        alarm_ids=alarm_ids or [],
+        log_ids=log_ids or [],
+    )
 
 
 def main() -> None:

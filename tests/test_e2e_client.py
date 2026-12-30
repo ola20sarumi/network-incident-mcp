@@ -17,7 +17,13 @@ from network_incident_mcp.server import mcp
 
 pytestmark = pytest.mark.anyio
 
-EXPECTED_TOOLS = {"list_alarms", "get_device_status", "search_logs", "find_similar_incidents"}
+EXPECTED_TOOLS = {
+    "list_alarms",
+    "get_device_status",
+    "search_logs",
+    "find_similar_incidents",
+    "draft_incident_report",
+}
 
 
 def text_of(result: CallToolResult) -> str:
@@ -27,7 +33,7 @@ def text_of(result: CallToolResult) -> str:
     return first.text
 
 
-async def test_server_lists_four_read_only_tools_with_schemas(server_db):
+async def test_server_lists_five_read_only_tools_with_schemas(server_db):
     async with Client(mcp) as client:
         tools = (await client.list_tools()).tools
 
@@ -69,6 +75,27 @@ async def test_an_investigation_of_fault_f1(server_db):
         assert any("Power supply PS1 failure" in m for m in messages)
 
 
+async def test_a_report_can_be_drafted_from_evidence_found_by_the_other_tools(server_db):
+    async with Client(mcp) as client:
+        alarms = await client.call_tool("list_alarms", {"site": "hq", "severity": "critical"})
+        logs = await client.call_tool(
+            "search_logs", {"device_id": "sw-hq-dist-01", "query": "power supply"}
+        )
+        draft = await client.call_tool(
+            "draft_incident_report",
+            {
+                "title": "HQ access switches unreachable",
+                "summary": "Five access switches lost their uplink.",
+                "suspected_cause": "The distribution switch lost power.",
+                "alarm_ids": [a["alarm_id"] for a in alarms.structured_content["alarms"]],
+                "log_ids": [line["log_id"] for line in logs.structured_content["logs"]],
+            },
+        )
+    assert draft.is_error is False
+    assert draft.structured_content["highest_severity"] == "critical"
+    assert "Power supply PS1 failure" in draft.structured_content["report_markdown"]
+
+
 async def test_results_are_also_sent_as_text_for_simple_clients(server_db):
     async with Client(mcp) as client:
         result = await client.call_tool("get_device_status", {"device_id": "rtr-hq-02"})
@@ -91,6 +118,16 @@ async def test_empty_result_is_success_not_error(server_db):
         ("list_alarms", {"limit": 0}, "limit"),  # rejected by the SDK schema
         ("search_logs", {}, "at least one filter"),
         ("search_logs", {"start": "yesterday"}, "ISO 8601"),
+        (
+            "draft_incident_report",
+            {"title": "T", "summary": "S", "suspected_cause": "C"},
+            "at least one alarm ID or log ID",
+        ),
+        (
+            "draft_incident_report",
+            {"title": "T", "summary": "S", "suspected_cause": "C", "alarm_ids": ["ALM-9999"]},
+            "Alarm IDs not found: ALM-9999",
+        ),
     ],
 )
 async def test_bad_input_returns_a_tool_error_with_a_helpful_message(
