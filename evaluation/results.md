@@ -51,8 +51,8 @@ rubric was fixed before the runs, so the point stays off and the problem is note
 
 Q01 was run once before the real runs, to check that the isolation worked. That answer
 was also correct and would have been suggested 6 of 6, one point more than the scored
-run. The questions, rubric and server didn't change because of it. The trial transcript
-wasn't kept.
+run. The questions, rubric and server didn't change because of it. The
+[trial transcript](results/claude-opus-5-6/trial/Q01.json) is included.
 
 ## What these results don't show
 

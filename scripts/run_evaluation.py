@@ -5,8 +5,9 @@ The session gets only this project's MCP tools: no file, shell or web tools, no
 memory and no user settings. It is sent the question text and nothing else.
 
 A run that used any other tool, or didn't finish, is void. It is saved separately
-and doesn't count. A question that already has a valid run is skipped, so the first
-valid run is always the one that is kept.
+and doesn't count. To see how much answers vary, repeat the whole set with --run 2,
+--run 3 and so on. Within one run number, a question that already has a valid answer is
+skipped, so the first valid answer is always the one that is kept.
 
 This script does not score anything. See evaluation/rubric.md.
 
@@ -14,7 +15,7 @@ Needs the Claude Code CLI (signed in) and the optional extra. Runs use your own
 Claude plan or API credit.
     uv sync --extra rag
     uv run --extra rag python scripts/run_evaluation.py --model claude-opus-5-6
-    uv run --extra rag python scripts/run_evaluation.py --model claude-opus-5-6 --only Q01 Q02
+    uv run --extra rag python scripts/run_evaluation.py --model claude-opus-5-6 --run 2 --only Q01
 """
 
 import argparse
@@ -169,7 +170,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Run the evaluation questions.")
     parser.add_argument("--model", required=True, help="full model name, e.g. claude-opus-5-6")
     parser.add_argument("--only", nargs="+", metavar="ID", help="question IDs, e.g. Q01 Q02")
+    parser.add_argument("--run", type=int, default=1, help="run number (default 1)")
     args = parser.parse_args()
+    if args.run < 1:
+        parser.error("--run must be 1 or higher")
 
     claude = shutil.which("claude")
     if claude is None:
@@ -187,7 +191,7 @@ def main() -> None:
     if unknown := set(args.only or []) - known:
         sys.exit(f"Unknown question IDs: {', '.join(sorted(unknown))}")
 
-    results = RESULTS_PATH / args.model
+    results = RESULTS_PATH / args.model / f"run-{args.run}"
     todo = []
     for q in question_set["questions"]:
         if args.only and q["id"] not in args.only:
@@ -208,6 +212,7 @@ def main() -> None:
                 "id": q["id"],
                 "question": q["question"],
                 "model": args.model,
+                "run": args.run,
                 "run_at": started,
                 "server_commit": commit,
                 **outcome,
