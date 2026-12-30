@@ -1,0 +1,24 @@
+{
+  "id": "Q10",
+  "question": "Which devices are directly connected to sw-hq-dist-01, and through which of its interfaces?",
+  "model": "claude-sonnet-5-6",
+  "run": 1,
+  "run_at": "2026-12-30T21:29:08Z",
+  "server_commit": "0aceda0b726745d978f987ee2479afc29140029f",
+  "answer": "`sw-hq-dist-01` has six direct links, and all six are currently reported **down**.\n\n| Interface on `sw-hq-dist-01` | Connected device | Remote interface | Direction | Device status |\n|---|---|---|---|---|\n| Te1/0/1 | `sw-hq-core-01` | Te1/0/5 | upstream | up |\n| Gi1/0/1 | `sw-hq-acc-01` | Gi1/0/48 | downstream | down |\n| Gi1/0/2 | `sw-hq-acc-02` | Gi1/0/48 | downstream | down |\n| Gi1/0/3 | `sw-hq-acc-03` | Gi1/0/48 | downstream | down |\n| Gi1/0/4 | `sw-hq-acc-04` | Gi1/0/48 | downstream | down |\n| Gi1/0/5 | `sw-hq-acc-05` | Gi1/0/48 | downstream | down |\n\n`sw-hq-dist-01` itself is also **down** (last seen 2026-03-10T08:08:02Z). It has two active alarms: a PS1 power supply failure (ALM-0036, raised 08:07:50Z) and an unreachable alarm (ALM-0043, raised 08:14:05Z). I haven't checked its logs, so I haven't confirmed why it went down.",
+  "tool_calls": [
+    {
+      "tool": "mcp__network-incident__get_device_status",
+      "input": {
+        "device_id": "sw-hq-dist-01"
+      },
+      "result": "{\"device_id\":\"sw-hq-dist-01\",\"hostname\":\"sw-hq-dist-01.hq.example\",\"device_type\":\"switch\",\"role\":\"distribution\",\"vendor\":\"Altnet Systems\",\"model\":\"AS-48X\",\"site_id\":\"hq\",\"site_name\":\"Harbor HQ\",\"mgmt_ip\":\"192.0.2.14\",\"status\":\"down\",\"last_seen\":\"2026-03-10T08:08:02Z\",\"upstream\":[{\"device_id\":\"sw-hq-core-01\",\"device_type\":\"switch\",\"status\":\"up\",\"local_interface\":\"Te1/0/1\",\"remote_interface\":\"Te1/0/5\",\"link_status\":\"down\"}],\"downstream\":[{\"device_id\":\"sw-hq-acc-01\",\"device_type\":\"switch\",\"status\":\"down\",\"local_interface\":\"Gi1/0/1\",\"remote_interface\":\"Gi1/0/48\",\"link_status\":\"down\"},{\"device_id\":\"sw-hq-acc-02\",\"device_type\":\"switch\",\"status\":\"down\",\"local_interface\":\"Gi1/0/2\",\"remote_interface\":\"Gi1/0/48\",\"link_status\":\"down\"},{\"device_id\":\"sw-hq-acc-03\",\"device_type\":\"switch\",\"status\":\"down\",\"local_interface\":\"Gi1/0/3\",\"remote_interface\":\"Gi1/0/48\",\"link_status\":\"down\"},{\"device_id\":\"sw-hq-acc-04\",\"device_type\":\"switch\",\"status\":\"down\",\"local_interface\":\"Gi1/0/4\",\"remote_interface\":\"Gi1/0/48\",\"link_status\":\"down\"},{\"device_id\":\"sw-hq-acc-05\",\"device_type\":\"switch\",\"status\":\"down\",\"local_interface\":\"Gi1/0/5\",\"remote_interface\":\"Gi1/0/48\",\"link_status\":\"down\"}],\"active_alarms\":[{\"alarm_id\":\"ALM-0043\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:14:05Z\"},{\"alarm_id\":\"ALM-0036\",\"severity\":\"major\",\"alarm_type\":\"PSU_FAILURE\",\"message\":\"Power supply PS1 failed\",\"raised_at\":\"2026-03-10T08:07:50Z\"}]}"
+    }
+  ],
+  "models_used": [
+    "claude-sonnet-5-6"
+  ],
+  "seconds": 4.2,
+  "list_price_usd": 0.013080699999999999,
+  "void_reasons": []
+}

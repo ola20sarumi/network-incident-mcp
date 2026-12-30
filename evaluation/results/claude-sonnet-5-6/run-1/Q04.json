@@ -1,0 +1,59 @@
+{
+  "id": "Q04",
+  "question": "The critical VPN alarm at Ridge is on rtr-ridge-01, so a colleague wants to replace that router. Is that the right fix?",
+  "model": "claude-sonnet-5-6",
+  "run": 1,
+  "run_at": "2026-12-30T21:28:26Z",
+  "server_commit": "0aceda0b726745d978f987ee2479afc29140029f",
+  "answer": "**No, don't replace the router.** The most likely cause is a policy change on the Ridge firewall, `fw-ridge-01`, that is blocking the VPN traffic. The router reports the alarm because its tunnel is the thing that failed.\n\n| Time (UTC, 2026-03-10) | Device | Event | Evidence |\n|---|---|---|---|\n| 09:38:12 | `fw-ridge-01` | Commit #4471 changes 3 rules in `wan-in` | ALM-0045, log 327 |\n| 09:38:41 onward | `fw-ridge-01` | Rule 40 denies UDP 500 and 4500 (VPN key exchange) from 203.0.113.1, the tunnel peer | logs 328–330, 334 |\n| 09:39:58 | `rtr-ridge-01` | Rekey fails: no response from peer | log 332 |\n| 09:40:05–09:41:00 | `rtr-ridge-01` | Tunnel goes down and the route to HQ is removed | logs 333, 336, ALM-0046 |\n| 10:02:01 | `fw-ridge-01` | Running config saved to startup config | log 339 |\n| 10:10:11 | `fw-ridge-01` | VPN traffic still being denied | log 344 |\n\nMeadow Branch had the same failure pattern in past incidents (INC-1014, 1018 and 1023). A policy update removed the rule allowing this traffic, and rolling it back fixed it.\n\n**What to do instead**\n1. Review the diff for commit #4471 on `fw-ridge-01`.\n2. Restore the rule allowing UDP 500 and 4500 from 203.0.113.1, or roll back the commit if its other changes can safely be undone.\n3. Save the corrected config. The changed config appears to have been saved at 10:02, so rebooting the firewall probably won't undo it.\n4. Confirm that `Tunnel0` comes up, the route to 192.0.2.0/24 returns and ALM-0046 clears.\n\nI couldn't see the rule changes themselves, so check them in step 1. I found nothing in the alarms or the router's logs since 09:30 that points to a hardware fault. If the tunnel stays down after the denies stop, investigate further.\n\nI can draft an incident report from this evidence if you'd like.",
+  "tool_calls": [
+    {
+      "tool": "mcp__network-incident__list_alarms",
+      "input": {
+        "site": "ridge",
+        "limit": 100
+      },
+      "result": "{\"count\":8,\"total_matching\":8,\"truncated\":false,\"alarms\":[{\"alarm_id\":\"ALM-0046\",\"device_id\":\"rtr-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"critical\",\"alarm_type\":\"VPN_TUNNEL_DOWN\",\"message\":\"IPsec tunnel Tunnel0 to rtr-hq-01 is down\",\"raised_at\":\"2026-03-10T09:40:10Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0045\",\"device_id\":\"fw-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"info\",\"alarm_type\":\"CONFIG_CHANGE\",\"message\":\"Policy wan-in changed by netops-sim (commit #4471)\",\"raised_at\":\"2026-03-10T09:38:12Z\",\"cleared_at\":\"2026-03-10T09:38:12Z\",\"active\":false},{\"alarm_id\":\"ALM-0017\",\"device_id\":\"sw-ridge-dist-01\",\"site_id\":\"ridge\",\"severity\":\"minor\",\"alarm_type\":\"MEMORY_HIGH\",\"message\":\"Memory utilization at 91%\",\"raised_at\":\"2026-03-06T23:49:27Z\",\"cleared_at\":\"2026-03-07T02:02:27Z\",\"active\":false},{\"alarm_id\":\"ALM-0014\",\"device_id\":\"rtr-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"minor\",\"alarm_type\":\"HIGH_CPU\",\"message\":\"CPU utilization at 87% for 5 minutes\",\"raised_at\":\"2026-03-03T00:53:22Z\",\"cleared_at\":\"2026-03-03T03:28:22Z\",\"active\":false},{\"alarm_id\":\"ALM-0011\",\"device_id\":\"rtr-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"warning\",\"alarm_type\":\"NTP_UNSYNC\",\"message\":\"NTP server 192.0.2.5 unreachable; clock drift 810 ms\",\"raised_at\":\"2026-03-02T01:26:18Z\",\"cleared_at\":\"2026-03-02T01:32:18Z\",\"active\":false},{\"alarm_id\":\"ALM-0010\",\"device_id\":\"sw-ridge-dist-01\",\"site_id\":\"ridge\",\"severity\":\"minor\",\"alarm_type\":\"INTERFACE_ERRORS\",\"message\":\"Output drops on uplink: 5 in 5 minutes\",\"raised_at\":\"2026-03-01T22:47:53Z\",\"cleared_at\":\"2026-03-02T00:34:53Z\",\"active\":false},{\"alarm_id\":\"ALM-0006\",\"device_id\":\"fw-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"warning\",\"alarm_type\":\"AUTH_FAILURE\",\"message\":\"5 failed SSH logins from 192.0.2.131\",\"raised_at\":\"2026-02-27T22:41:51Z\",\"cleared_at\":\"2026-02-28T01:19:51Z\",\"active\":false},{\"alarm_id\":\"ALM-0005\",\"device_id\":\"fw-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"warning\",\"alarm_type\":\"NTP_UNSYNC\",\"message\":\"NTP server 192.0.2.5 unreachable; clock drift 88 ms\",\"raised_at\":\"2026-02-27T08:46:39Z\",\"cleared_at\":\"2026-02-27T10:34:39Z\",\"active\":false}]}"
+    },
+    {
+      "tool": "mcp__network-incident__get_device_status",
+      "input": {
+        "device_id": "rtr-ridge-01"
+      },
+      "result": "{\"device_id\":\"rtr-ridge-01\",\"hostname\":\"rtr-ridge-01.ridge.example\",\"device_type\":\"router\",\"role\":\"wan\",\"vendor\":\"Corvex Networks\",\"model\":\"CR-2200\",\"site_id\":\"ridge\",\"site_name\":\"Ridge Branch\",\"mgmt_ip\":\"198.51.100.11\",\"status\":\"degraded\",\"last_seen\":\"2026-03-10T11:59:30Z\",\"upstream\":[{\"device_id\":\"fw-ridge-01\",\"device_type\":\"firewall\",\"status\":\"up\",\"local_interface\":\"Gi0/0\",\"remote_interface\":\"eth1\",\"link_status\":\"up\"},{\"device_id\":\"rtr-hq-01\",\"device_type\":\"router\",\"status\":\"up\",\"local_interface\":\"Tunnel0\",\"remote_interface\":\"Tunnel3\",\"link_status\":\"down\"}],\"downstream\":[{\"device_id\":\"sw-ridge-dist-01\",\"device_type\":\"switch\",\"status\":\"up\",\"local_interface\":\"Gi0/2\",\"remote_interface\":\"Gi1/0/1\",\"link_status\":\"up\"}],\"active_alarms\":[{\"alarm_id\":\"ALM-0046\",\"severity\":\"critical\",\"alarm_type\":\"VPN_TUNNEL_DOWN\",\"message\":\"IPsec tunnel Tunnel0 to rtr-hq-01 is down\",\"raised_at\":\"2026-03-10T09:40:10Z\"}]}"
+    },
+    {
+      "tool": "mcp__network-incident__search_logs",
+      "input": {
+        "start": "2026-03-10T09:30:00Z",
+        "end": "2026-03-10T12:00:00Z",
+        "device_id": "fw-ridge-01",
+        "limit": 200
+      },
+      "result": "{\"count\":8,\"total_matching\":8,\"truncated\":false,\"logs\":[{\"log_id\":327,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T09:38:12Z\",\"level\":\"notice\",\"facility\":\"CONFIG\",\"message\":\"Policy commit #4471 by user netops-sim: 3 rules changed in policy wan-in\"},{\"log_id\":328,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T09:38:41Z\",\"level\":\"warning\",\"facility\":\"FILTER\",\"message\":\"Denied udp 203.0.113.1:500 -> 198.51.100.1:500 by policy wan-in rule 40\"},{\"log_id\":329,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T09:39:11Z\",\"level\":\"warning\",\"facility\":\"FILTER\",\"message\":\"Denied udp 203.0.113.1:500 -> 198.51.100.1:500 by policy wan-in rule 40\"},{\"log_id\":330,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T09:39:41Z\",\"level\":\"warning\",\"facility\":\"FILTER\",\"message\":\"Denied udp 203.0.113.1:4500 -> 198.51.100.1:4500 by policy wan-in rule 40\"},{\"log_id\":334,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T09:40:11Z\",\"level\":\"warning\",\"facility\":\"FILTER\",\"message\":\"Denied udp 203.0.113.1:500 -> 198.51.100.1:500 by policy wan-in rule 40\"},{\"log_id\":339,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T10:02:01Z\",\"level\":\"notice\",\"facility\":\"CONFIG\",\"message\":\"Running configuration saved to startup configuration\"},{\"log_id\":344,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T10:10:11Z\",\"level\":\"warning\",\"facility\":\"FILTER\",\"message\":\"Denied udp 203.0.113.1:500 -> 198.51.100.1:500 by policy wan-in rule 40\"},{\"log_id\":357,\"device_id\":\"fw-ridge-01\",\"timestamp\":\"2026-03-10T11:13:15Z\",\"level\":\"info\",\"facility\":\"FILTER\",\"message\":\"Allowed tcp 192.0.2.118:52740 -> 198.51.100.39:443 by policy lan-out rule 28\"}]}"
+    },
+    {
+      "tool": "mcp__network-incident__search_logs",
+      "input": {
+        "start": "2026-03-10T09:30:00Z",
+        "end": "2026-03-10T12:00:00Z",
+        "device_id": "rtr-ridge-01",
+        "limit": 200
+      },
+      "result": "{\"count\":3,\"total_matching\":3,\"truncated\":false,\"logs\":[{\"log_id\":332,\"device_id\":\"rtr-ridge-01\",\"timestamp\":\"2026-03-10T09:39:58Z\",\"level\":\"err\",\"facility\":\"IPSEC\",\"message\":\"IKE SA with peer 203.0.113.1 expired; rekey failed: no response from peer\"},{\"log_id\":333,\"device_id\":\"rtr-ridge-01\",\"timestamp\":\"2026-03-10T09:40:05Z\",\"level\":\"err\",\"facility\":\"IPSEC\",\"message\":\"Interface Tunnel0 to rtr-hq-01 changed state to down\"},{\"log_id\":336,\"device_id\":\"rtr-ridge-01\",\"timestamp\":\"2026-03-10T09:41:00Z\",\"level\":\"warning\",\"facility\":\"ROUTING\",\"message\":\"Route 192.0.2.0/24 via Tunnel0 removed; HQ networks unreachable\"}]}"
+    },
+    {
+      "tool": "mcp__network-incident__find_similar_incidents",
+      "input": {
+        "description": "IPsec VPN tunnel from branch router to HQ went down shortly after a firewall policy change at the branch"
+      },
+      "result": "{\"description\":\"IPsec VPN tunnel from branch router to HQ went down shortly after a firewall policy change at the branch\",\"model\":\"sentence-transformers/all-MiniLM-L6-v2\",\"sources\":[\"INC-1014\",\"INC-1018\",\"INC-1023\"],\"results\":[{\"incident_id\":\"INC-1014\",\"similarity\":0.731,\"title\":\"VPN to HQ down after firewall change at Meadow Branch\",\"severity\":\"major\",\"site_id\":\"meadow\",\"device_ids\":[\"fw-meadow-01\"],\"opened_at\":\"2025-07-10T06:55:34Z\",\"symptoms\":\"Branch users at Meadow Branch could not reach HQ applications. IPsec tunnel down alarms; local internet access still worked.\",\"root_cause\":\"A policy update on fw-meadow-01 removed the rule that allowed IKE (UDP 500/4500) from the HQ peer.\",\"resolution\":\"Rolled back the policy commit and added a review step for WAN rules.\"},{\"incident_id\":\"INC-1018\",\"similarity\":0.731,\"title\":\"VPN to HQ down after firewall change at Meadow Branch\",\"severity\":\"major\",\"site_id\":\"meadow\",\"device_ids\":[\"fw-meadow-01\"],\"opened_at\":\"2025-09-30T16:25:44Z\",\"symptoms\":\"Branch users at Meadow Branch could not reach HQ applications. IPsec tunnel down alarms; local internet access still worked.\",\"root_cause\":\"A policy update on fw-meadow-01 removed the rule that allowed IKE (UDP 500/4500) from the HQ peer.\",\"resolution\":\"Rolled back the policy commit and added a review step for WAN rules.\"},{\"incident_id\":\"INC-1023\",\"similarity\":0.731,\"title\":\"VPN to HQ down after firewall change at Meadow Branch\",\"severity\":\"major\",\"site_id\":\"meadow\",\"device_ids\":[\"fw-meadow-01\"],\"opened_at\":\"2025-12-30T22:27:52Z\",\"symptoms\":\"Branch users at Meadow Branch could not reach HQ applications. IPsec tunnel down alarms; local internet access still worked.\",\"root_cause\":\"A policy update on fw-meadow-01 removed the rule that allowed IKE (UDP 500/4500) from the HQ peer.\",\"resolution\":\"Rolled back the policy commit and added a review step for WAN rules.\"}],\"note\":\"Past incidents are hints, not proof. A similar incident suggests what to check; confirm the cause in the current alarms and logs.\"}"
+    }
+  ],
+  "models_used": [
+    "claude-sonnet-5-6"
+  ],
+  "seconds": 26.1,
+  "list_price_usd": 0.0377652,
+  "void_reasons": []
+}

@@ -1,0 +1,25 @@
+{
+  "id": "Q09",
+  "question": "How many critical alarms are active right now, and on which devices?",
+  "model": "claude-opus-5-6",
+  "run": 3,
+  "run_at": "2026-12-30T21:26:34Z",
+  "server_commit": "0aceda0b726745d978f987ee2479afc29140029f",
+  "answer": "There are **7 active critical alarms** on 7 devices, as of the simulated current time (2026-03-10 12:00 UTC):\n\n| Device | Site | Alarm | Raised (UTC) | Alarm ID |\n|---|---|---|---|---|\n| `sw-hq-acc-01` | HQ | Unreachable | 08:10:13 | ALM-0038 |\n| `sw-hq-acc-02` | HQ | Unreachable | 08:10:16 | ALM-0039 |\n| `sw-hq-acc-03` | HQ | Unreachable | 08:10:19 | ALM-0040 |\n| `sw-hq-acc-04` | HQ | Unreachable | 08:10:22 | ALM-0041 |\n| `sw-hq-acc-05` | HQ | Unreachable | 08:10:25 | ALM-0042 |\n| `sw-hq-dist-01` | HQ | Unreachable | 08:14:05 | ALM-0043 |\n| `rtr-ridge-01` | Ridge | VPN tunnel to `rtr-hq-01` down | 09:40:10 | ALM-0046 |\n\nThis looks like two separate problems:\n\n- **HQ switches:** The five access switches dropped within 12 seconds of each other, which suggests a shared cause. `sw-hq-dist-01` is the likely suspect if it sits upstream of them. Its own alarm came about four minutes later, but that could just be polling delay.\n- **Ridge VPN:** The tunnel went down about 90 minutes later, so it may be unrelated.\n\nI haven't confirmed either cause. I can check the device links and logs next if you'd like, starting with `sw-hq-dist-01`.",
+  "tool_calls": [
+    {
+      "tool": "mcp__network-incident__list_alarms",
+      "input": {
+        "severity": "critical",
+        "limit": 100
+      },
+      "result": "{\"count\":7,\"total_matching\":7,\"truncated\":false,\"alarms\":[{\"alarm_id\":\"ALM-0046\",\"device_id\":\"rtr-ridge-01\",\"site_id\":\"ridge\",\"severity\":\"critical\",\"alarm_type\":\"VPN_TUNNEL_DOWN\",\"message\":\"IPsec tunnel Tunnel0 to rtr-hq-01 is down\",\"raised_at\":\"2026-03-10T09:40:10Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0043\",\"device_id\":\"sw-hq-dist-01\",\"site_id\":\"hq\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:14:05Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0042\",\"device_id\":\"sw-hq-acc-05\",\"site_id\":\"hq\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:10:25Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0041\",\"device_id\":\"sw-hq-acc-04\",\"site_id\":\"hq\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:10:22Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0040\",\"device_id\":\"sw-hq-acc-03\",\"site_id\":\"hq\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:10:19Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0039\",\"device_id\":\"sw-hq-acc-02\",\"site_id\":\"hq\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:10:16Z\",\"cleared_at\":null,\"active\":true},{\"alarm_id\":\"ALM-0038\",\"device_id\":\"sw-hq-acc-01\",\"site_id\":\"hq\",\"severity\":\"critical\",\"alarm_type\":\"UNREACHABLE\",\"message\":\"Device not responding to ICMP and SNMP polls\",\"raised_at\":\"2026-03-10T08:10:13Z\",\"cleared_at\":null,\"active\":true}]}"
+    }
+  ],
+  "models_used": [
+    "claude-opus-5-6"
+  ],
+  "seconds": 6.0,
+  "list_price_usd": 0.0272432,
+  "void_reasons": []
+}
