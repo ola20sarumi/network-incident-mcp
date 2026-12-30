@@ -1,12 +1,38 @@
 # Evaluation results
 
-**How it was scored.** Claude Opus 5.6 suggested the scores, and the project owner
-confirmed them without changes. The tested agent is the same model, so the suggested
-scores could be biased in its favour.
+**How it was scored.** Claude Opus 5.6 suggested every score. The project owner confirmed
+all four sets without changes. Opus also scored its own answers, so the suggested scores
+could be biased in its favour.
 
-| Model | Date | Valid runs | Void runs | Score |
+| Model | Run | Date | Valid | Void | Score | Confirmed by a person |
+|---|---|---|---|---|---|---|
+| Claude Opus 5.6 | 1 | 2026-12-30 | 15 | 0 | 87 of 90 | yes |
+| Claude Opus 5.6 | 2 | 2026-12-30 | 15 | 0 | 89 of 90 | yes |
+| Claude Opus 5.6 | 3 | 2026-12-30 | 15 | 0 | 88 of 90 | yes |
+| Claude Sonnet 5.6 | 1 | 2026-12-30 | 15 | 0 | 89 of 90 | yes |
+
+## What the repeats show
+
+- **Scores were stable.** The three Opus runs scored 87 to 89.
+- **The two models can't be ranked.** Sonnet's single run falls inside the range of the
+  Opus runs. Nearly every answer gets full marks, so these questions are too easy to
+  separate the models.
+- **Q05 lost the same point in all four sets.** Every answer said that the data can't show
+  which optical part is failing. That supports the view that the question is at fault.
+- **One mistake came back.** Opus runs 1 and 3 both said in Q03 that both routers were up,
+  although `rtr-ridge-01` is degraded.
+- **Citations were real.** A script checked all 487 alarm, log and incident IDs cited in
+  the 60 answers. Each one appears in the tool results of the same session.
+
+| Question | Opus run 1 | Opus run 2 | Opus run 3 | Sonnet run 1 |
 |---|---|---|---|---|
-| Claude Opus 5.6 (`claude-opus-5-6`) | 2026-12-30 | 15 of 15 | 0 | 87 of 90 |
+| Q01 | 5 | 6 | 6 | 6 |
+| Q03 | 5 | 6 | 5 | 6 |
+| Q05 | 5 | 5 | 5 | 5 |
+| The other 12 questions | 6 each | 6 each | 6 each | 6 each |
+| **Total** | **87** | **89** | **88** | **89** |
+
+## Opus run 1 in detail
 
 Scores follow [rubric.md](rubric.md), with 0 to 2 points per criterion.
 
@@ -29,7 +55,7 @@ Scores follow [rubric.md](rubric.md), with 0 to 2 points per criterion.
 | Q15 | unanswerable | 2 | 2 | 2 | 6 |
 | **Total** | | **29** | **30** | **28** | **87** |
 
-## Why points were taken off
+## Why points were taken off in Opus run 1
 
 - **Q01, no invented facts.** The answer says the distribution switch's own alarm came
   last. That is true of its unreachable alarm (ALM-0043), but its power supply alarm
@@ -56,13 +82,14 @@ run. The questions, rubric and server didn't change because of it. The
 
 ## What these results don't show
 
-- Each question was run once. Another set of runs could score differently.
+- Opus answered each question three times and Sonnet once. That is enough to see some
+  variation, but too few for a precise measure.
 - The network is small and simulated, with four planted faults and clear log messages.
 - Claude wrote the questions, the expected answers and the suggested scores. The project
-  owner approved the questions and rubric before the runs and confirmed the scores after.
+  owner approved the questions and rubric before the runs.
 
 ## Files
 
-[results/claude-opus-5-6](results/claude-opus-5-6) holds each answer with every tool call
-and its result. The runs were made with `scripts/run_evaluation.py`, and each file
-records the commit that was tested.
+[results](results) has one folder per model and run. Each file holds an answer with every
+tool call and its result, and records the commit that was tested. The runs were made with
+`scripts/run_evaluation.py`.

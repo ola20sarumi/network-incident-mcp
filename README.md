@@ -164,28 +164,29 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 
 ## Evaluation
 
-Claude Opus 5.6 answered 15 questions using only this server's tools, and scored
-**87 of 90 points**. Each question ran once, on 2026-12-30.
+Two Claude models answered 15 questions using only this server's tools. The questions
+cover the four planted faults (8), simple lookups (3), distractors that look like causes
+but aren't (2), and things the data can't answer (2).
 
-| Questions | Score |
-|---|---|
-| 8 on the four planted faults | 45 of 48 |
-| 3 simple lookups | 18 of 18 |
-| 2 distractors that look like causes but aren't | 12 of 12 |
-| 2 that the data can't answer | 12 of 12 |
+| Model | Runs of all 15 questions | Score out of 90 |
+|---|---|---|
+| Claude Opus 5.6 | 3 | 87, 89 and 88 |
+| Claude Sonnet 5.6 | 1 | 89 |
 
-Claude suggested the scores and the project owner confirmed them. Because the same model
-was tested, read the score with that in mind. The [results](evaluation/results.md)
-explain every lost point and a weakness found in one question. The
-[questions](evaluation/questions.json), [rubric](evaluation/rubric.md) and
-[full transcripts](evaluation/results/claude-opus-5-6) are included.
+These scores don't rank the models. Nearly every answer got full marks, so the questions
+are too easy to separate them. Claude Opus 5.6 suggested the scores, including those for
+its own answers, and the project owner confirmed them.
+
+The [results](evaluation/results.md) explain the lost points and a weakness found in one
+question. The [questions](evaluation/questions.json), [rubric](evaluation/rubric.md) and
+[full transcripts](evaluation/results) are included.
 
 Every question ran in a new session in an empty folder, without file, shell or web tools.
 To repeat the runs with another model, you need the Claude Code CLI and the optional
 extra. The runs use your own Claude plan or API credit.
 
 ```
-uv run --extra rag python scripts/run_evaluation.py --model <model-name>
+uv run --extra rag python scripts/run_evaluation.py --model <model-name> --run 1
 ```
 
 ## Design decisions
@@ -269,8 +270,8 @@ inside Docker, and a check that the Docker image works as an MCP server.
   probabilities, and there is no fixed score that means "a match".
 - **A slow first search.** The first call loads the model, which took about 15 seconds
   locally. Later calls are fast.
-- **A small evaluation.** Each of the 15 questions was run once, with one model. The
-  score shows how those runs went and isn't a general measure of accuracy.
+- **A small evaluation.** It has 15 questions, few runs and two models from one company.
+  The scores show how those runs went and aren't a general measure of accuracy.
 - **Reports check that evidence exists, not what it proves.** A draft can cite real log
   lines and still draw the wrong conclusion, so a person must review it.
 

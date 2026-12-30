@@ -345,8 +345,10 @@ Keeping the answers hidden:
   - [x] One trial run to check the setup (not scored)
   - [x] All 15 runs with Claude Opus 5.6, all valid, scored 87 of 90
         (`evaluation/results.md`)
+  - [x] Two repeat runs with Opus (89 and 88) and one run with Claude Sonnet 5.6 (89)
 - Lesson learned. The expected answer to Q05 was more certain than the simulated data
-  allows. If the questions are ever revised, fix this first.
+  allows. If the questions are ever revised, fix this first and add harder questions,
+  because nearly every answer got full marks.
 
 ---
 
