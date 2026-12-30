@@ -47,6 +47,13 @@ from a dirty connector, a damaged fibre or a weak transmitter at HQ. The expecte
 is more certain than the evidence allows, so the agent's caution was reasonable. The
 rubric was fixed before the runs, so the point stays off and the problem is noted here.
 
+## An unscored trial of Q01
+
+Q01 was run once before the real runs, to check that the isolation worked. That answer
+was also correct and would have been suggested 6 of 6, one point more than the scored
+run. The questions, rubric and server didn't change because of it. The trial transcript
+wasn't kept.
+
 ## What these results don't show
 
 - Each question was run once. Another set of runs could score differently.
