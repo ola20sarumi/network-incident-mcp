@@ -50,6 +50,7 @@ these calls. The exact layout of the UI can differ between Inspector versions.
 | `list_alarms` | `limit` = `0` | an error saying limit must be at least 1 |
 | `search_logs` | `query` = `x'; DROP TABLE logs;--` | an empty list, because the text is searched and never run as SQL |
 | `find_similar_incidents` | `description` = `OSPF neighbor stuck in EXSTART` | 3 past OSPF incidents with similarity scores, or a message saying how to install the optional extra |
+| `draft_incident_report` | `title` = `Test`, `summary` = `Test`, `suspected_cause` = `Test`, `log_ids` = `[307]` | a Markdown draft whose timeline shows the PS1 power supply failure |
 
 `find_similar_incidents` needs the optional extra (`uv sync --extra rag`). To use it in
 the Inspector, start it with `uv run --extra rag mcp dev src/network_incident_mcp/server.py`.
@@ -67,7 +68,7 @@ npx @modelcontextprotocol/inspector --cli uv run network-incident-mcp --method t
 npx @modelcontextprotocol/inspector --cli uv run network-incident-mcp --method tools/call --tool-name get_device_status --tool-arg device_id=sw-hq-dist-01
 ```
 
-The first prints the three tools. The second prints the device as JSON with
+The first prints the five tools. The second prints the device as JSON with
 `"status": "down"`.
 
 ## Troubleshooting

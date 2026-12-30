@@ -32,6 +32,7 @@ flowchart TD
     server["server.py<br/>MCP layer: tool definitions, errors to ToolError"]
     validation["validation.py<br/>input checks"]
     queries["queries.py<br/>parameterised SQL, result limits"]
+    report["report.py<br/>draft report from checked evidence"]
     similar["similar.py (optional)<br/>local embeddings + in-memory ChromaDB"]
     db[("data/network.db<br/>SQLite, opened read-only")]
     seed["seed.py<br/>builds the simulated data"]
@@ -41,6 +42,8 @@ flowchart TD
     server --> validation
     server --> queries
     server --> similar
+    server --> report
+    report --> queries
     queries -- "mode=ro" --> db
     similar -- "reads past incidents" --> db
     seed -- writes --> db
@@ -81,7 +84,7 @@ uv sync --extra rag
 The first search downloads a small embedding model
 ([all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2))
 from Hugging Face once. No account or API key is needed, and after that it runs
-offline. Without the extra, the other three tools work normally and
+offline. Without the extra, the other four tools work normally and
 `find_similar_incidents` returns a message saying how to install it.
 
 ### With Docker
@@ -133,7 +136,7 @@ The database location can be changed with the `NETWORK_INCIDENT_DB` environment 
 
 ## Tools
 
-All four tools are read-only and marked with `readOnlyHint`.
+All five tools are read-only and marked with `readOnlyHint`.
 
 | Tool | Parameters | Returns |
 |---|---|---|
@@ -141,6 +144,7 @@ All four tools are read-only and marked with `readOnlyHint`.
 | `get_device_status` | `device_id` | Device details, status, active alarms, and the upstream and downstream devices with link status |
 | `search_logs` | `query` (text), `device_id`, `start`, `end`, `limit` (1–200, default 50). At least one filter is required. | Log lines, oldest first |
 | `find_similar_incidents` (optional extra) | `description` (the symptoms in plain words), `top_k` (1–10, default 3) | Past incidents with a `similarity` score (0–1), their root cause and fix, and `sources` (the incident IDs) |
+| `draft_incident_report` | `title`, `summary`, `suspected_cause`, `alarm_ids`, `log_ids`. At least one ID is required. | A draft report in Markdown, with the devices and timeline filled in from the database |
 
 List results include `count`, `total_matching` and `truncated`, so the agent knows
 when it isn't seeing everything. Bad input returns a tool error that says how to
@@ -155,6 +159,7 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 - "Is the WAN link at Meadow stable? What do the logs say about it?"
 - "Summit users report slow access to HQ but nothing is down. Investigate."
 - "Is sw-meadow-acc-01 a problem?"
+- "Draft an incident report for this morning's outage at Harbor HQ."
 - "Have we seen anything like the Summit latency problem before, and how was it fixed?"
 
 ## Design decisions
@@ -176,6 +181,10 @@ The simulated "now" is `2026-03-10T12:00:00Z`.
 - **Answers are kept away from the agent.** The database holds only symptoms. The
   answer key is used only for evaluation, carries a canary string, and tests check
   that no tool ever returns it. See [evaluation/README.md](evaluation/README.md).
+- **Reports are drafts with checked evidence.** The agent writes the summary and the
+  suspected cause, and cites alarm and log IDs. The server refuses IDs that don't exist
+  and fills in the devices and timeline itself. The agent's text is shown as a quote, so
+  it can't pass as checked facts. The draft is returned and never saved or sent.
 - **The history hints, it doesn't answer.** Past incidents of the same kind as a planted
   fault always happened on other devices. Similar-incident search can suggest what to
   check, but the agent still has to find the faulty device in the alarms and logs.
@@ -207,10 +216,11 @@ uv run mypy             # type check
 ```
 
 Measured locally on Windows 11 with Python 3.12 and the `rag` extra installed,
-**216 tests pass with 99% branch coverage** (98.98%). Without the extra, 196 pass and
+**251 tests pass with 99% branch coverage** (99.13%). Without the extra, 231 pass and
 the 20 similar-incident tests are skipped. The tests cover normal use, empty results,
 invalid input, SQL injection attempts, read-only enforcement, answer-key leakage,
-end-to-end calls through an MCP client (in memory and as a subprocess over stdio), and
+end-to-end calls through an MCP client (in memory and as a subprocess over stdio),
+draft reports, the evaluation questions, and
 similar-incident search with both a small stand-in and the real embedding model.
 
 CI runs lint and mypy, the core tests on Python 3.11, 3.12 and 3.13, the full suite
@@ -234,15 +244,18 @@ inside Docker, and a check that the Docker image works as an MCP server.
 - **A slow first search.** The first call loads the model, which took about 15 seconds
   locally. Later calls are fast.
 - **No measured agent accuracy yet.** How well an agent finds the root causes hasn't
-  been evaluated. That is planned in [PLAN.md](PLAN.md) and will be reported only
-  from real runs.
+  been evaluated. The [questions](evaluation/questions.json) and
+  [scoring rubric](evaluation/rubric.md) are ready. Results will be
+  added only from real runs.
+- **Reports check that evidence exists, not what it proves.** A draft can cite real log
+  lines and still draw the wrong conclusion, so a person must review it.
 
 ## Project status
 
 Phases 1–5 of the [plan](PLAN.md) are complete. They cover the simulated data, the
 MCP server, the tests, the publishable version and similar-incident search with local
-embeddings (RAG). Next come a draft incident report tool and an evaluation with 15
-questions.
+embeddings (RAG). Phase 6 is in progress. The draft incident report tool and the 15
+evaluation questions are done, and the evaluation runs come next.
 
 ## Built with
 

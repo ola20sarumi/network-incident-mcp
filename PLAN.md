@@ -86,11 +86,14 @@ network-incident-mcp/
 │   ├── past_incidents.py       # 30 resolved incidents
 │   ├── seed.py                 # builds the DB and writes the answer key
 │   ├── queries.py              # database layer
+│   ├── report.py               # draft incident reports
 │   ├── validation.py           # input checks + ValidationError
 │   └── server.py               # MCP tools
 ├── data/                       # generated network.db (gitignored)
 ├── evaluation/
-│   └── answer_key.json         # for evaluation only, never exposed by tools
+│   ├── answer_key.json         # for evaluation only, never exposed by tools
+│   ├── questions.json          # 15 questions with expected answers
+│   └── rubric.md               # how answers are scored
 └── tests/
     ├── conftest.py             # builds a fresh DB in a temp folder
     ├── test_seed.py
@@ -318,12 +321,24 @@ Keeping the answers hidden:
 - Only title and symptoms are embedded (not the root cause), the index is built in memory
   on first use, and ChromaDB telemetry is off.
 
-### Phase 6: Report and evaluation
+### Phase 6: Report and evaluation - in progress
 - `draft_incident_report`: returns a draft only, and never sends or saves anything.
 - 15 evaluation questions with expected answers, a scoring rubric and a results table
   filled in only from real runs.
 - Evaluation hygiene (section 9): during runs the agent uses only the MCP tools and has
   no file access to this repo.
+- Decisions approved before building it.
+  1. The agent supplies the title, summary, suspected cause and evidence IDs. The server
+     checks the IDs and fills in the facts, so no API key is needed.
+  2. The questions are 8 on the planted faults (2 each), 3 lookups, 2 distractors and
+     2 that the data can't answer.
+  3. Each answer gets 0 to 2 points for the correct answer, the evidence cited and no
+     invented facts. A person checks the scores.
+- Status
+  - [x] `draft_incident_report` tool and tests
+  - [x] Questions and rubric, to be reviewed before any run
+  - [ ] One trial run to check the setup
+  - [ ] All 15 runs, scoring and results table
 
 ---
 
